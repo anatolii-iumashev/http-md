@@ -52,6 +52,7 @@ Each workspace also works alone: `cd includes/vs-code && npm run build`, or
 
 ## Documentation
 
+- [docs/specs/index.md](docs/specs/index.md) — the current behavior specification for both hosts.
 - [includes/vs-code/README.md](includes/vs-code/README.md) — VS Code install, syntax, settings.
 - [includes/vs-code/DEVELOPMENT.md](includes/vs-code/DEVELOPMENT.md) — extension build, structure, tests.
 - [includes/obsidian/README.md](includes/obsidian/README.md) — Obsidian install, commands, settings.
