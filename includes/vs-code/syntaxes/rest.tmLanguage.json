@@ -1,0 +1,47 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "rest",
+  "scopeName": "source.rest",
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#separator" },
+    { "include": "#request-line" },
+    { "include": "#variable" },
+    { "include": "#header" },
+    { "include": "#json-body" }
+  ],
+  "repository": {
+    "comment": {
+      "match": "^\\s*(#|//).*$",
+      "name": "comment.line.http.rest"
+    },
+    "separator": {
+      "match": "^\\s*###.*$",
+      "name": "punctuation.separator.request.rest"
+    },
+    "request-line": {
+      "match": "^\\s*(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|CONNECT|TRACE)\\s+(\\S+)",
+      "captures": {
+        "1": { "name": "keyword.other.method.rest" },
+        "2": { "name": "markup.underline.link.url.rest" }
+      }
+    },
+    "variable": {
+      "match": "({{[^}]+}}|\\$\\{(?:env|secret):[^}]+\\})",
+      "name": "variable.other.placeholder.rest"
+    },
+    "header": {
+      "match": "^\\s*([A-Za-z][\\w-]*)(:)\\s*(.*)$",
+      "captures": {
+        "1": { "name": "support.type.property-name.header.rest" },
+        "2": { "name": "punctuation.separator.header.rest" },
+        "3": { "name": "string.unquoted.value.rest" }
+      }
+    },
+    "json-body": {
+      "begin": "^\\s*$\\n(?=\\s*[{[]\\s*$)",
+      "end": "^(?=\\s*###|\\z)",
+      "patterns": [{ "include": "source.json" }]
+    }
+  }
+}

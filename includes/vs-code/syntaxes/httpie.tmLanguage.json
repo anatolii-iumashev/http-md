@@ -1,0 +1,86 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "httpie",
+  "scopeName": "source.httpie",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#command" },
+    { "include": "#method" },
+    { "include": "#url" },
+    { "include": "#json-item" },
+    { "include": "#query-item" },
+    { "include": "#data-item" },
+    { "include": "#header-item" },
+    { "include": "#string" },
+    { "include": "#continuation" }
+  ],
+  "repository": {
+    "comments": {
+      "match": "(^|\\s)#.*$",
+      "name": "comment.line.number-sign.httpie"
+    },
+    "command": {
+      "match": "^\\s*(http|httpie|https)\\b",
+      "name": "keyword.control.command.httpie"
+    },
+    "method": {
+      "match": "\\b(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\\b",
+      "name": "keyword.other.method.httpie"
+    },
+    "url": {
+      "match": "(?<![\\w:/.=-])(?:https?://|:)(?:{{[^}]*}}|[^\\s\\\\\"'])+",
+      "name": "markup.underline.link.url.httpie"
+    },
+    "json-item": {
+      "match": "([\\w.-]+)(:=)([^\\s]+)",
+      "captures": {
+        "1": { "name": "variable.other.key.httpie" },
+        "2": { "name": "keyword.operator.assignment.json.httpie" },
+        "3": { "name": "constant.other.json-value.httpie" }
+      }
+    },
+    "query-item": {
+      "match": "([\\w.-]+)(==)([^\\s]*)",
+      "captures": {
+        "1": { "name": "variable.other.key.httpie" },
+        "2": { "name": "keyword.operator.assignment.query.httpie" },
+        "3": { "name": "string.unquoted.value.httpie" }
+      }
+    },
+    "data-item": {
+      "match": "([\\w.-]+)(=)([^\\s]*)",
+      "captures": {
+        "1": { "name": "variable.other.key.httpie" },
+        "2": { "name": "keyword.operator.assignment.data.httpie" },
+        "3": { "name": "string.unquoted.value.httpie" }
+      }
+    },
+    "header-item": {
+      "match": "([A-Za-z][\\w-]*)(:)(?!=)([^\\s]*)",
+      "captures": {
+        "1": { "name": "support.type.property-name.header.httpie" },
+        "2": { "name": "punctuation.separator.header.httpie" },
+        "3": { "name": "string.unquoted.value.httpie" }
+      }
+    },
+    "string": {
+      "patterns": [
+        {
+          "begin": "\"",
+          "end": "\"",
+          "name": "string.quoted.double.httpie",
+          "patterns": [{ "match": "\\\\.", "name": "constant.character.escape.httpie" }]
+        },
+        {
+          "begin": "'",
+          "end": "'",
+          "name": "string.quoted.single.httpie"
+        }
+      ]
+    },
+    "continuation": {
+      "match": "\\\\$",
+      "name": "punctuation.separator.continuation.httpie"
+    }
+  }
+}

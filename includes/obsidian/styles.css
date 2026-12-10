@@ -1,0 +1,71 @@
+.http-md-block {
+  margin: 0.5em 0 1em;
+}
+
+.http-md-source {
+  margin: 0;
+  padding: 0.6em 0.8em;
+  overflow-x: auto;
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+}
+
+.http-md-source code {
+  font-size: var(--font-smaller);
+}
+
+.http-md-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+  margin-top: 0.4em;
+}
+
+.http-md-send {
+  font-size: var(--font-ui-smaller);
+}
+
+.http-md-error {
+  margin-top: 0.4em;
+  color: var(--text-error);
+  font-size: var(--font-ui-smaller);
+}
+
+.http-md-view {
+  padding: 0.5em 0.75em 1em;
+}
+
+.http-md-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+  margin-bottom: 0.75em;
+}
+
+.http-md-label {
+  margin-bottom: 0.5em;
+  font-weight: var(--font-semibold);
+  word-break: break-all;
+}
+
+.http-md-response {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: var(--font-smaller);
+}
+
+.http-md-response-error {
+  color: var(--text-error);
+}
+
+.http-md-empty {
+  color: var(--text-muted);
+}
+
+.http-md-modal-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5em;
+  margin-top: 1em;
+}

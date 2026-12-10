@@ -1,0 +1,20 @@
+{
+  "name": "http-md-obsidian",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Run HTTPie and REST Client requests from Obsidian notes.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/build.mjs --tests && node --test dist/tests/*.test.js"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@types/vscode": "^1.85.0",
+    "esbuild": "^0.23.0",
+    "obsidian": "^1.16.0",
+    "typescript": "^5.5.0"
+  }
+}

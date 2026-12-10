@@ -1,0 +1,295 @@
+{
+  "name": "http-md",
+  "displayName": "http-md \u2014 HTTPie and REST in Markdown",
+  "description": "Executable http/rest/httpie blocks in Markdown, plus .http/.rest/.httpie files. HTTPie syntax by default, with REST Client auto-detection.",
+  "version": "0.2.3",
+  "publisher": "aiiddqd",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Other"
+  ],
+  "keywords": [
+    "http",
+    "httpie",
+    "rest",
+    "markdown",
+    "api"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onLanguage:markdown",
+    "onLanguage:httpie",
+    "onLanguage:rest",
+    "workspaceContains:**/*.http",
+    "workspaceContains:**/*.rest",
+    "workspaceContains:**/*.httpie"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "httpie",
+        "aliases": [
+          "HTTPie",
+          "httpie"
+        ],
+        "extensions": [
+          ".httpie"
+        ],
+        "configuration": "./language-configuration.httpie.json"
+      },
+      {
+        "id": "rest",
+        "aliases": [
+          "REST Client",
+          "rest"
+        ],
+        "extensions": [
+          ".rest"
+        ],
+        "configuration": "./language-configuration.rest.json"
+      },
+      {
+        "id": "http-md-response",
+        "aliases": [
+          "HTTP Response",
+          "http-md response"
+        ]
+      }
+    ],
+    "grammars": [
+      {
+        "language": "httpie",
+        "scopeName": "source.httpie",
+        "path": "./syntaxes/httpie.tmLanguage.json"
+      },
+      {
+        "language": "rest",
+        "scopeName": "source.rest",
+        "path": "./syntaxes/rest.tmLanguage.json"
+      },
+      {
+        "language": "http-md-response",
+        "scopeName": "source.http-md-response",
+        "path": "./syntaxes/http-md-response.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "httpMd.send",
+        "title": "Send request",
+        "category": "http-md"
+      },
+      {
+        "command": "httpMd.sendAtCursor",
+        "title": "Send request at cursor",
+        "category": "http-md"
+      },
+      {
+        "command": "httpMd.openLastResponse",
+        "title": "Open last response",
+        "category": "http-md"
+      },
+      {
+        "command": "httpMd.repeatResponse",
+        "title": "Repeat request",
+        "category": "http-md",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "httpMd.openRequestSource",
+        "title": "Go to request",
+        "category": "http-md",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "httpMd.saveResponse",
+        "title": "Save response as\u2026",
+        "category": "http-md",
+        "icon": "$(save)"
+      },
+      {
+        "command": "httpMd.showOutput",
+        "title": "Show request log",
+        "category": "http-md"
+      },
+      {
+        "command": "httpMd.clearResults",
+        "title": "Clear results",
+        "category": "http-md"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "httpMd.sendAtCursor",
+        "key": "ctrl+alt+r",
+        "mac": "cmd+alt+r",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "httpMd.repeatResponse",
+        "key": "ctrl+alt+r",
+        "mac": "cmd+alt+r",
+        "when": "editorLangId == http-md-response"
+      },
+      {
+        "command": "httpMd.saveResponse",
+        "key": "ctrl+shift+s",
+        "mac": "cmd+shift+s",
+        "when": "editorTextFocus && editorLangId == http-md-response"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "httpMd.sendAtCursor",
+          "when": "editorTextFocus",
+          "group": "navigation@9"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "httpMd.repeatResponse",
+          "when": "editorLangId == http-md-response",
+          "group": "navigation@1"
+        },
+        {
+          "command": "httpMd.openRequestSource",
+          "when": "editorLangId == http-md-response",
+          "group": "navigation@2"
+        },
+        {
+          "command": "httpMd.saveResponse",
+          "when": "editorLangId == http-md-response",
+          "group": "navigation@3"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "httpMd.saveResponse",
+          "when": "editorLangId == http-md-response"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "http-md",
+      "properties": {
+        "httpMd.executionMode": {
+          "type": "string",
+          "enum": [
+            "native",
+            "httpie-cli"
+          ],
+          "default": "native",
+          "markdownDescription": "Execution engine: `native` \u2014 built-in HTTP client (no installation required), `httpie-cli` \u2014 run `http` from the HTTPie CLI."
+        },
+        "httpMd.showCodeLens": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the \u201c\u25b6 Send\u201d CodeLens above requests."
+        },
+        "httpMd.resultDisplay": {
+          "type": "string",
+          "enum": [
+            "editor",
+            "ghost",
+            "output"
+          ],
+          "default": "editor",
+          "markdownDescription": "Where to show the full response body: `editor` \u2014 a separate tab (a regular text tab with the response), `ghost` \u2014 only a short line in the editor (body on hover), `output` \u2014 the http-md output channel."
+        },
+        "httpMd.timeoutMs": {
+          "type": "number",
+          "default": 30000,
+          "minimum": 1000,
+          "description": "Request timeout, in milliseconds."
+        },
+        "httpMd.followRedirects": {
+          "type": "boolean",
+          "default": true,
+          "description": "Follow HTTP redirects (up to 10 hops)."
+        },
+        "httpMd.verifyTls": {
+          "type": "boolean",
+          "default": true,
+          "description": "Verify the server's TLS certificate. Disable for local self-signed servers."
+        },
+        "httpMd.httpieCliPath": {
+          "type": "string",
+          "default": "http",
+          "description": "Path to the HTTPie CLI executable (httpie-cli mode)."
+        },
+        "httpMd.fenceLabels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "http",
+            "rest",
+            "httpie"
+          ],
+          "description": "Markdown fenced block labels treated as HTTP requests."
+        },
+        "httpMd.httpDialect": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "httpie",
+            "rest"
+          ],
+          "default": "auto",
+          "markdownDescription": "Dialect for the `http` label and `.http` files: `auto` \u2014 based on the block's first command, or force `httpie` / `rest`."
+        },
+        "httpMd.registerHttpieLanguage": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the \u201c\u25b6 Send\u201d CodeLens in `.httpie` files. Disable if `.httpie` is owned by another extension (for example, HTTPie Client)."
+        },
+        "httpMd.registerRestLanguage": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the \u201c\u25b6 Send\u201d CodeLens in `.rest` files. Disable if `.rest` is owned by another extension."
+        },
+        "httpMd.envFiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            ".env.http-md",
+            ".env"
+          ],
+          "markdownDescription": "Files in the workspace root that provide the `{{name}}` variables. Defaults to `.env.http-md` and `.env`."
+        },
+        "httpMd.showStatusBar": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the last request's status in the status bar."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "[http-md-response]": {
+        "editor.wordWrap": "on"
+      }
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/build.mjs --tests && node --test dist/tests/*.test.js",
+    "check": "npm run typecheck && npm run test && npm run build",
+    "package": "npm run build && npx --yes @vscode/vsce package --out \"dist/http-md-$(node -p 'require(\"./package.json\").version').vsix\" --no-dependencies --allow-missing-repository --no-rewrite-relative-links"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@types/vscode": "^1.85.0",
+    "esbuild": "^0.23.0",
+    "typescript": "^5.5.0"
+  }
+}

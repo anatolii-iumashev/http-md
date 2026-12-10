@@ -1,0 +1,14 @@
+src/**
+tests/**
+scripts/**
+samples/**
+.vscode/**
+dist/tests/**
+dist/*.vsix
+dist/*.map
+package-lock.json
+node_modules/**
+tsconfig.json
+.gitignore
+DEVELOPMENT.md
+.env.http-md.example

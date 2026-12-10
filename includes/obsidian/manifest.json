@@ -1,0 +1,9 @@
+{
+  "id": "http-md",
+  "name": "http-md",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Send HTTPie and REST Client requests from Markdown notes and read the response in the sidebar.",
+  "author": "aiiddqd",
+  "isDesktopOnly": true
+}

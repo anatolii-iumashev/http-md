@@ -1,0 +1,28 @@
+{
+  "name": "http-md-workspace",
+  "version": "0.0.0",
+  "private": true,
+  "description": "http-md: the VS Code extension and the Obsidian plugin, side by side.",
+  "license": "MIT",
+  "workspaces": [
+    "includes/vs-code",
+    "includes/obsidian"
+  ],
+  "scripts": {
+    "build": "npm run build -w includes/vs-code",
+    "watch": "npm run watch -w includes/vs-code",
+    "typecheck": "npm run typecheck -w includes/vs-code",
+    "test": "npm run test -w includes/vs-code",
+    "check": "npm run check:vscode && npm run check:obsidian",
+    "package": "npm run package -w includes/vs-code",
+    "build:vscode": "npm run build -w includes/vs-code",
+    "test:vscode": "npm run test -w includes/vs-code",
+    "typecheck:vscode": "npm run typecheck -w includes/vs-code",
+    "check:vscode": "npm run typecheck -w includes/vs-code && npm run test -w includes/vs-code && npm run build -w includes/vs-code",
+    "package:vscode": "npm run package -w includes/vs-code",
+    "build:obsidian": "npm run build -w includes/obsidian",
+    "test:obsidian": "npm run test -w includes/obsidian",
+    "typecheck:obsidian": "npm run typecheck -w includes/obsidian",
+    "check:obsidian": "npm run typecheck -w includes/obsidian && npm run test -w includes/obsidian && npm run build -w includes/obsidian"
+  }
+}

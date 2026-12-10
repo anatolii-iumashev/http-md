@@ -1,0 +1,139 @@
+# http-md for Obsidian
+
+Run the `http`, `rest` and `httpie` code blocks of a Markdown note and read the response in the
+right sidebar — the same syntax and response format as the [http-md VS Code extension](../../README.md).
+
+Desktop only: the plugin uses Node.js HTTP clients, so it does not run on mobile.
+
+## Build
+
+From the repository root:
+
+```bash
+npm install
+npm run build:obsidian        # includes/obsidian/dist/http-md-<version>/
+npm run check:obsidian        # typecheck + tests + build for this package
+```
+
+From this folder: `npm install && npm run build`.
+
+## Build output
+
+A production build writes a ready-to-install folder per version:
+
+```
+dist/
+  http-md-0.1.0/
+    manifest.json
+    versions.json
+    main.js
+    styles.css
+  http-md-0.1.1/     # an older or newer build stays next to it
+  tests/             # node:test bundles
+```
+
+Old version folders are kept, so builds of different releases stay distinguishable. Rebuilding the
+same version replaces that version's folder. The version comes from `manifest.json`; bump
+`package.json` too — the build refuses when the two differ.
+
+## Install into a vault
+
+1. Build the version (see above).
+2. Install it: `make install-obsidian VAULT=/path/to/vault` from the repository root, or copy the
+   **contents** of `dist/http-md-<version>/` into `<vault>/.obsidian/plugins/http-md/` (this keeps
+   an existing `data.json`).
+3. In Obsidian: **Settings → Community plugins → Installed plugins**, refresh and enable **http-md**.
+4. Reload the app (or the plugin) after replacing `main.js`.
+
+For development, copy the folder into a test vault and use
+`npm run watch -w includes/obsidian`; it rebuilds `dist/http-md-<version>/main.js`.
+
+## Usage
+
+### Reading view
+
+Every `http`, `rest` and `httpie` block shows its source and a **▶ Send** button for each request
+in it (several HTTPie commands or `###`-separated REST requests get one button each). Nothing is
+sent while the note is rendered: a request runs only when you click its button.
+
+The button stores the note path and the request's start line. On click the plugin re-reads the
+note and sends what is there now, so edits are picked up. If the block was removed, the plugin
+reports an error instead of sending another request.
+
+### From the editor (Source mode and Live Preview)
+
+Run **http-md: Send request at cursor** from the command palette with the cursor inside a request
+block. No hotkey is assigned by default; set one in **Settings → Hotkeys**.
+
+### Response
+
+The response opens in the **http-md response** view in the right sidebar:
+
+- **Repeat** re-reads the note and sends the current request text;
+- **Go to request** opens the source note at the request;
+- **Copy response** copies the formatted text;
+- **Save response** asks for a vault path (default `http-md-responses/<timestamp>.<ext>`), creates
+  missing folders and never silently overwrites an existing file.
+
+The view is a single state shared by the plugin: closing and reopening it shows the last response
+until the plugin reloads, and a newer response replaces the previous one.
+
+## Settings
+
+| Setting | Default | Description |
+| :--- | :--- | :--- |
+| Execution engine | `native` | `native` — built-in client; `httpie-cli` — run the `http` command. |
+| Dialect for the `http` label | `auto` | Also `httpie` or `rest`. The `httpie` and `rest` labels stay fixed. |
+| Timeout | `30000` | Request timeout in milliseconds (minimum 1000). |
+| Follow redirects | on | Up to 10 hops. |
+| Verify TLS | on | Disable only for local self-signed servers. |
+| HTTPie CLI executable | `http` | Used by `httpie-cli`. |
+| Env file | empty | Vault-relative path, empty means `.env` in the vault root. |
+
+Settings are stored per vault in the plugin's `data.json`; only the env file path is stored there,
+never its values.
+
+## Variables
+
+- `{{NAME}}` — from the configured env file (default `<vault>/.env`) or from `env` / `dotenv`
+  blocks in the note. Note blocks win over the file.
+- `${env:NAME}` — a desktop process environment variable.
+- `${secret:NAME}` — **not supported** in Obsidian; the request is rejected with a message naming
+  the supported sources.
+- Values with sensitive names (`TOKEN`, `SECRET`, `PASSWORD`, `API_KEY`, …) are masked as `***` in
+  the response.
+
+The env file is read through Obsidian's adapter API, because the Vault API cannot see hidden
+dotfiles. Only paths inside the vault are accepted; absolute paths and `..` are rejected.
+
+## Limitations (0.1.0)
+
+- No mobile support, inline Live Preview widgets or `.http` / `.rest` / `.httpie` file editors.
+- No response history, request chaining, OAuth, multipart, streaming or automatic execution.
+- Block labels are fixed to `http`, `rest`, `httpie`.
+- Not published to Community Plugins yet; install from this folder.
+
+## Development
+
+From the repository root:
+
+```bash
+npm run typecheck -w includes/obsidian
+npm run test -w includes/obsidian     # dist/tests
+npm run build -w includes/obsidian
+```
+
+Tests use `node:test` and cover the host-neutral pipeline, request re-identification, path rules
+and the latest-run-wins rule without a real Obsidian app. Lifecycle and UI are checked in a real
+desktop test vault:
+
+1. copy `dist/http-md-<version>/` into `.obsidian/plugins/http-md` and enable it;
+2. send a request from Reading view and from the cursor command;
+3. check Repeat, Go to request, Copy, Save, `.env`, an invalid block and a failed request;
+4. confirm that reopening the view restores the last response and that disabling/enabling the
+   plugin does not duplicate commands or buttons.
+
+The plugin reuses `../vs-code/src/parser`, `../vs-code/src/execute` and `../vs-code/src/render`
+from the sibling VS Code extension and keeps only Obsidian's discovery, variable and UI adapters
+here. The VS Code package is not modified by this one; when a parser or executor change lands
+there, rebuild the plugin.

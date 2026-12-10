@@ -1,0 +1,66 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "HTTP Response",
+  "scopeName": "source.http-md-response",
+  "patterns": [
+    { "include": "#meta" },
+    { "include": "#json-body" },
+    { "include": "#markup-body" },
+    { "include": "#redirect" },
+    { "include": "#status-line" },
+    { "include": "#request-line" },
+    { "include": "#header" }
+  ],
+  "repository": {
+    "meta": {
+      "match": "^(—)\\s+(.*)$",
+      "captures": {
+        "1": { "name": "punctuation.separator.http-md" },
+        "2": { "name": "comment.line.double-dash.http-md" }
+      }
+    },
+    "status-line": {
+      "match": "^(HTTP/[0-9](?:\\.[0-9])?)\\s+([0-9]{3})(?:\\s+(.*))?$",
+      "captures": {
+        "1": { "name": "keyword.other.version.http-md" },
+        "2": { "name": "constant.numeric.status-code.http-md" },
+        "3": { "name": "support.constant.status-text.http-md" }
+      }
+    },
+    "redirect": {
+      "match": "^(→)\\s*(?:([0-9]{3})\\s+)?(.*)$",
+      "captures": {
+        "1": { "name": "keyword.operator.redirect.http-md" },
+        "2": { "name": "constant.numeric.status-code.http-md" },
+        "3": { "name": "markup.underline.link.http-md" }
+      }
+    },
+    "request-line": {
+      "match": "^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|TRACE|CONNECT)(\\s+)(\\S+)(.*)$",
+      "captures": {
+        "1": { "name": "keyword.other.method.http-md" },
+        "2": { "name": "punctuation.separator.http-md" },
+        "3": { "name": "markup.underline.link.http-md" },
+        "4": { "name": "support.constant.request-label.http-md" }
+      }
+    },
+    "header": {
+      "match": "^([!-9;-~]+?)(:)(\\s+)(.*)$",
+      "captures": {
+        "1": { "name": "support.type.property-name.http-md" },
+        "2": { "name": "punctuation.separator.key-value.http-md" },
+        "4": { "name": "string.unquoted.header-value.http-md" }
+      }
+    },
+    "json-body": {
+      "begin": "^(?=[ \\t]*[\\[{])",
+      "end": "^(?=— )",
+      "patterns": [{ "include": "source.json" }]
+    },
+    "markup-body": {
+      "begin": "(?i)^(?=[ \\t]*<)",
+      "end": "^(?=— )",
+      "patterns": [{ "include": "text.html.basic" }]
+    }
+  }
+}

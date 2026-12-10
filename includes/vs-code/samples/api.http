@@ -1,0 +1,10 @@
+# In .http the dialect is detected per ### block.
+
+http GET https://httpbin.org/get Accept:application/json
+
+###
+
+POST https://httpbin.org/post
+Content-Type: application/json
+
+{"hello": "world"}

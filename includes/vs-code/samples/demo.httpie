@@ -1,0 +1,6 @@
+# Every `http …` command is a separate request.
+http GET https://httpbin.org/get X-Demo:httpie Accept:application/json
+
+http POST https://httpbin.org/post hello=world count:=3
+
+http GET https://httpbin.org/status/404
