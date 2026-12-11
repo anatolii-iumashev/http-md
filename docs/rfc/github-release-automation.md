@@ -110,7 +110,7 @@ Release notes содержат стандартные GitHub-generated notes, с
 
 ### 1. Единый контракт версий и релизов
 
-- [ ] Перед первым выпуском оба workspace и Obsidian manifest содержат `0.1.0`; первый опубликованный тег — `v0.1.0` на выбранном коммите `main`. (Файлы нормализованы; тег появится при первом ручном запуске — см. «Тест инструкции» §3.)
+- [x] Перед первым выпуском оба workspace и Obsidian manifest содержат `0.1.0`; первый опубликованный тег — `v0.1.0` на выбранном коммите `main`. (Опубликовано: тег `v0.1.0` на `864d41c`, первый push в `main` — без ручного запуска.)
 - [x] На тестовом `main` fork обычные коммиты создают `0.1.1`, `0.1.2`; `[minor]` создаёт `0.2.0`, `[major]` — `1.0.0`, а сочетание маркеров отклоняется без релиза. (Проверено автотестами планировщика: [plan.test.mjs](../../scripts/release/tests/plan.test.mjs), [semver.test.mjs](../../scripts/release/tests/semver.test.mjs).)
 - [x] Push из минимум двух коммитов создаёт отдельный тег и release для каждого SHA в хронологическом порядке; в каждом релизе версии VS Code и Obsidian совпадают. (Планировщик и очередь — [plan.test.mjs](../../scripts/release/tests/plan.test.mjs), [git.test.mjs](../../scripts/release/tests/git.test.mjs).)
 - [x] Коммит только с исправлением одного хоста всё равно выпускает оба артефакта с одним patch-номером; коммиты вне `main` не создают тегов и релизов. (Один job собирает оба артефакта; `release.yml` реагирует только на `main`.)
@@ -125,10 +125,10 @@ Release notes содержат стандартные GitHub-generated notes, с
 
 ### 3. Два самодостаточных установочных артефакта
 
-- [ ] Каждый published release содержит `http-md-vscode-X.Y.Z.vsix` и `http-md-obsidian-X.Y.Z.zip` с ненулевым размером и версией, равной тегу. (Проверка реализована и прогнана локально; сам published release появится после первого запуска — см. «Тест инструкции» §3.)
+- [x] Каждый published release содержит `http-md-vscode-X.Y.Z.vsix` и `http-md-obsidian-X.Y.Z.zip` с ненулевым размером и версией, равной тегу. (Проверено на `v0.1.0`: VSIX 28 683 байта, ZIP 16 363 байта, оба скачаны и распакованы.)
 - [x] Распакованный VSIX содержит собранный `dist/extension.js`, правильные `name`, `publisher`, `version` и не содержит файлы Obsidian, тесты или исходники. ([artifacts.test.mjs](../../scripts/release/tests/artifacts.test.mjs), [verify-artifacts.mjs](../../scripts/release/verify-artifacts.mjs).)
 - [x] ZIP распаковывается в `http-md/` с `main.js`, `manifest.json`, `versions.json`, `styles.css`; версии согласованы, лишних и пользовательских файлов нет. ([artifacts.test.mjs](../../scripts/release/tests/artifacts.test.mjs).)
-- [ ] Скачанный VSIX `0.1.0` установлен в реальный VS Code, CodeLens и round-trip запроса работают; скачанный ZIP установлен в реальный desktop vault, Send в Reading view и команда у курсора работают. Если доступ к приложению невозможен, этот пункт явно остаётся невыполненным, а не заменяется успешной сборкой. (Требует первого выпуска на GitHub.)
+- [ ] Скачанный VSIX `0.1.0` установлен в реальный VS Code, CodeLens и round-trip запроса работают; скачанный ZIP установлен в реальный desktop vault, Send в Reading view и команда у курсора работают. Если доступ к приложению невозможен, этот пункт явно остаётся невыполненным, а не заменяется успешной сборкой. (Скачанный с GitHub VSIX установлен в VS Code `1.150.0`; интерактивный round-trip и установка ZIP в vault не выполнялись.)
 
 ### 4. Публикация, идемпотентность и эксплуатация
 
