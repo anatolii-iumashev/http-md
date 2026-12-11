@@ -74,11 +74,12 @@ imports `obsidian`, so it needs no app.
 | [tests/activation.test.ts](../../includes/vs-code/tests/activation.test.ts) | 1 | CodeLens → Send → ghost text end to end |
 | [tests/response-tab.test.ts](../../includes/vs-code/tests/response-tab.test.ts) | 1 | Read-only response tab, in-place repeat, save, close/reopen |
 
-### Obsidian — 17 tests
+### Obsidian — 28 tests
 
 | File | Tests | Covers |
 | :--- | :--- | :--- |
 | [tests/discovery.test.ts](../../includes/obsidian/tests/discovery.test.ts) | 4 | Mixed dialects and absolute lines, cursor selection, identity re-identification, note env |
+| [tests/highlight.test.ts](../../includes/obsidian/tests/highlight.test.ts) | 11 | Highlight model, exact text preservation, body grammar selection, plain/binary/oversized bodies, raw HTTPie, masking, generation IDs |
 | [tests/runner.test.ts](../../includes/obsidian/tests/runner.test.ts) | 5 | Note env precedence and masking, env-file fallback, latest-run-wins, Repeat re-reads the note, missing variables send nothing |
 | [tests/source.test.ts](../../includes/obsidian/tests/source.test.ts) | 4 | Section-line resolution, edited request, moved block, removed block |
 | [tests/vault-path.test.ts](../../includes/obsidian/tests/vault-path.test.ts) | 4 | `.env` default, absolute/traversal rejection, normalization, save default |
@@ -166,6 +167,13 @@ Authorization: Bearer {{TOKEN}}
 8. An invalid block shows an error and no active button.
 9. Closing and reopening the view restores the last response; disabling and enabling the plugin
    does not duplicate commands or buttons.
+10. In light and dark themes the request line, status, redirects, headers and metadata are visually
+    distinct from the body, and a JSON or HTML body is code-highlighted. A body containing `<img>`,
+    `<script>`, Markdown links or fence-like lines stays inactive text.
+11. A plain/CSV or oversized body keeps the HTTP lines highlighted while the body stays plain, and
+    a failed request/Prism load never empties the view or shows a Notice.
+12. Sending two requests quickly leaves the newest response and its highlight in the view; Copy
+    response and Save response still produce exactly the formatted text.
 
 ## 6. Build artifacts and versions
 

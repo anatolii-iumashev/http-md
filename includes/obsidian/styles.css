@@ -55,6 +55,55 @@
   font-size: var(--font-smaller);
 }
 
+/* Theme-aware token colours for the HTTP structure and Prism body tokens. */
+.http-md-response .token.comment,
+.http-md-response .token.prolog,
+.http-md-response .token.doctype,
+.http-md-response .token.cdata {
+  color: var(--code-comment);
+}
+
+.http-md-response .token.keyword,
+.http-md-response .token.atrule {
+  color: var(--code-keyword);
+}
+
+.http-md-response .token.string,
+.http-md-response .token.char,
+.http-md-response .token.attr-value {
+  color: var(--code-string);
+}
+
+.http-md-response .token.number,
+.http-md-response .token.boolean,
+.http-md-response .token.constant,
+.http-md-response .token.symbol,
+.http-md-response .token.deleted {
+  color: var(--code-value);
+}
+
+.http-md-response .token.operator,
+.http-md-response .token.punctuation {
+  color: var(--code-operator);
+}
+
+.http-md-response .token.property,
+.http-md-response .token.tag,
+.http-md-response .token.attr-name {
+  color: var(--code-property);
+}
+
+.http-md-response .token.function,
+.http-md-response .token.class-name {
+  color: var(--code-function);
+}
+
+.http-md-response .token.important,
+.http-md-response .token.bold {
+  color: var(--code-important);
+  font-weight: var(--font-bold);
+}
+
 .http-md-response-error {
   color: var(--text-error);
 }

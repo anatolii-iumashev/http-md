@@ -50,7 +50,8 @@ executes standalone `.http`, `.rest` and `.httpie` files; the Obsidian host does
 3. **No implicit disk writes.** Responses live in memory. A copy reaches disk only through the
    user's Save action, and an existing file is never overwritten silently.
 4. **Responses are text, not markup.** Response bodies are rendered as text. No host injects
-   response data through `innerHTML`.
+   response data through `innerHTML`; Obsidian's Prism highlighting only wraps text in token
+   `<span>` elements.
 5. **Desktop, local, no account.** There is no server component, telemetry, collection store or
    request history.
 

@@ -18,6 +18,8 @@ Sources: [obsidian/main.ts](../../includes/obsidian/src/main.ts),
 [obsidian/runner.ts](../../includes/obsidian/src/runner.ts),
 [obsidian/state.ts](../../includes/obsidian/src/state.ts),
 [obsidian/view.ts](../../includes/obsidian/src/view.ts),
+[obsidian/highlight.ts](../../includes/obsidian/src/highlight.ts),
+[obsidian/generation.ts](../../includes/obsidian/src/generation.ts),
 [obsidian/settings.ts](../../includes/obsidian/src/settings.ts),
 [obsidian/manifest.json](../../includes/obsidian/manifest.json).
 
@@ -114,7 +116,36 @@ The `http-md-response` `ItemView` lives in the right sidebar.
   response.
 - A response shows the request label and the shared formatted text. An error shows
   `✕ <label>` and the message. With no run, the view shows an empty-state hint.
-- All content is set as text, never as HTML.
+- All data is set as text, never as HTML.
+
+### Highlighting
+
+`renderState()` first writes the complete plain text, so the response and toolbar are usable
+immediately, then starts an asynchronous highlight that replaces the plain content.
+
+- A pure model in `highlight.ts` splits `formatted` into request, redirect, status, header, meta
+  and body segments whose concatenation equals the input exactly. Native output is parsed by the
+  known `formatResponse()` layout; raw HTTPie output is scanned for its own HTTP lines. Raw output
+  with no structure stays plain.
+- The body grammar comes from `Content-Type`: `json`, `markup` (HTML/XML), `css`, `javascript`, or
+  plain. A `{`/`[` or `<` body sniff applies only when the type is absent, so an explicit
+  `css`/`javascript` type is never overridden. CSV, binary placeholders, unknown types and invalid
+  JSON stay text (invalid JSON may still be tokenized as-is).
+- `ResponseView` loads Obsidian's bundled Prism with `loadPrism()` on first use. HTTP segments use
+  standard token classes, so the current light or dark theme supplies the colours. Tokens become
+  `<span class="token …">` wrappers; text is appended as text nodes. No `innerHTML`,
+  `Prism.highlight()` HTML or Markdown rendering touches response data.
+- Bodies over 200,000 characters are never tokenized; the HTTP lines still highlight and the body
+  stays plain. A missing grammar, failed Prism load or tokenization error leaves the full response
+  visible without a Notice.
+- Every render takes a monotonic generation id from `generation.ts`. A highlight that finishes
+  after a newer render is dropped, so a slow body cannot overwrite a newer response. This is
+  independent of the runner's latest-run-wins rule.
+- Closing/reopening the view and extra leaves rebuild the highlight from the same `LastRun`;
+  each view has its own generation counter.
+
+Copy response and Save response use the original `formatted` string, so highlighted DOM never
+changes the copied or saved bytes. Repeat and Go to request are unaffected.
 
 ### Actions
 
@@ -177,6 +208,8 @@ the vault ([variables.md](variables.md)).
   edited request, moved block, removed block.
 - [tests/runner.test.ts](../../includes/obsidian/tests/runner.test.ts) — env precedence, masking,
   latest-run-wins, Repeat, missing variables.
+- [tests/highlight.test.ts](../../includes/obsidian/tests/highlight.test.ts) — highlight model,
+  exact text, body grammars, raw HTTPie, oversized bodies, generation IDs.
 - [tests/vault-path.test.ts](../../includes/obsidian/tests/vault-path.test.ts) — env path default,
   absolute/traversal rejection, save path default.
 - Manual: [testing-and-build.md](testing-and-build.md).

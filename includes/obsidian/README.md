@@ -86,6 +86,13 @@ The response opens in the **http-md response** view in the right sidebar:
 The view is a single state shared by the plugin: closing and reopening it shows the last response
 until the plugin reloads, and a newer response replaces the previous one.
 
+Responses are highlighted with the theme's own colours: the request line, redirects, status line,
+headers and timing line are distinct from the body, and JSON, HTML/XML, CSS and JavaScript bodies
+are code-highlighted through Obsidian's bundled Prism (no extra dependency). HTML is shown as
+source text and never rendered, so `<script>` and other markup in a response stays inactive. A
+body over 200,000 characters, an unknown content type, or a Prism failure falls back to the full
+plain text without losing the response. Copy and Save still use the original formatted text.
+
 ## Settings
 
 | Setting | Default | Description |
@@ -131,14 +138,16 @@ npm run test -w includes/obsidian     # dist/tests
 npm run build -w includes/obsidian
 ```
 
-Tests use `node:test` and cover the host-neutral pipeline, request re-identification, path rules
-and the latest-run-wins rule without a real Obsidian app. Lifecycle and UI are checked in a real
-desktop test vault:
+Tests use `node:test` and cover the host-neutral pipeline, request re-identification, path rules,
+the latest-run-wins rule and the highlight model without a real Obsidian app. Lifecycle and UI are
+checked in a real desktop test vault:
 
 1. copy `dist/http-md-<version>/` into `.obsidian/plugins/http-md` and enable it;
 2. send a request from Reading view and from the cursor command;
 3. check Repeat, Go to request, Copy, Save, `.env`, an invalid block and a failed request;
-4. confirm that reopening the view restores the last response and that disabling/enabling the
+4. confirm that a JSON/HTML response is highlighted in both themes and that hostile markup in a
+   body stays inactive text;
+5. confirm that reopening the view restores the last response and that disabling/enabling the
    plugin does not duplicate commands or buttons.
 
 The plugin reuses `../vs-code/src/parser`, `../vs-code/src/execute` and `../vs-code/src/render`
