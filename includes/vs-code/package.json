@@ -2,7 +2,7 @@
   "name": "http-md",
   "displayName": "http-md \u2014 HTTPie and REST in Markdown",
   "description": "Executable http/rest/httpie blocks in Markdown, plus .http/.rest/.httpie files. HTTPie syntax by default, with REST Client auto-detection.",
-  "version": "0.2.3",
+  "version": "0.1.0",
   "publisher": "aiiddqd",
   "license": "MIT",
   "engines": {
