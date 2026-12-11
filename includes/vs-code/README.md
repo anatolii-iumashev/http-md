@@ -28,7 +28,17 @@ The key point: this is **one** extension for both Markdown and plain `.http` fil
 
 ## Installation
 
-From the repository root (both hosts share one npm workspace):
+Every commit on `main` is published as its own GitHub Release. Download
+`http-md-vscode-X.Y.Z.vsix` from the
+[releases page](https://github.com/anatolii-iumashev/http-md/releases) and install it:
+
+```bash
+code --install-extension http-md-vscode-X.Y.Z.vsix
+```
+
+The Obsidian plugin for the same version is attached to the same release.
+
+From a checkout (both hosts share one npm workspace):
 
 ```bash
 npm install

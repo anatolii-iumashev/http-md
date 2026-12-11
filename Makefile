@@ -10,13 +10,16 @@ OBSIDIAN_VERSION := $(shell node -p "require('./$(OBSIDIAN_DIR)/manifest.json').
 OBSIDIAN_BUILD := $(OBSIDIAN_DIR)/dist/http-md-$(OBSIDIAN_VERSION)
 OBSIDIAN_PLUGIN_DIR := $(VAULT)/.obsidian/plugins/http-md
 
-.PHONY: help build build-vscode build-obsidian package-vscode \
+.PHONY: help build build-vscode build-obsidian package-vscode release-local \
 	install install-vscode install-obsidian list list-vscode list-obsidian
 
 help:
 	@echo "make build             — build both plugins"
 	@echo "make build-vscode      — bundle the VS Code extension → $(VSCODE_DIR)/dist/extension.js"
 	@echo "make build-obsidian    — build the Obsidian plugin → $(OBSIDIAN_DIR)/dist/http-md-<version>/"
+	@echo ""
+	@echo "make release-local VERSION=x.y.z — reproduce a release locally → build/release/"
+	@echo "  writes the version into the manifests temporarily; revert afterwards"
 	@echo ""
 	@echo "make install           — install VS Code via the code CLI; Obsidian too when VAULT is set"
 	@echo "make install-vscode    — package and install the newest .vsix with code --install-extension"
@@ -35,6 +38,21 @@ build-obsidian:
 
 package-vscode:
 	npm run package
+
+release-local:
+	@if [ -z "$(VERSION)" ]; then \
+		echo "Set VERSION=x.y.z: make release-local VERSION=0.1.1"; exit 1; \
+	fi; \
+	node scripts/release/prepare-release.mjs "$(VERSION)" && \
+	npm ci && \
+	npm run check && \
+	npm run package:vscode && \
+	npm run build:obsidian && \
+	node scripts/release/collect.mjs "$(VERSION)" && \
+	node scripts/release/verify-artifacts.mjs "$(VERSION)" && \
+	echo "" && \
+	echo "Artifacts in build/release/. Revert the temporary version bump with:" && \
+	echo "  git checkout -- includes/vs-code/package.json includes/obsidian package-lock.json"
 
 install:
 	@$(MAKE) --no-print-directory install-vscode

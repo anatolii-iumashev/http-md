@@ -1,0 +1,59 @@
+name: release
+
+# One release per commit on main. A push releases every commit that is not out
+# yet, oldest first; a manual run releases only the chosen commit, which is how
+# the first version is published and how a failed run is retried.
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit to release (defaults to the branch head)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+# Never cancel a running release: a half-finished publication would have to be
+# recovered by hand. Serialising push and manual runs keeps versions sequential.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: release pending commits
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the whole history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      # Every release is built in a detached checkout of its own commit, so the
+      # tools are copied out of the working tree first: they must not change
+      # while an older commit is checked out.
+      - name: Stage the release tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/release-tools"
+          cp scripts/release/*.mjs "$RUNNER_TEMP/release-tools/"
+
+      - name: Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MODE: ${{ github.event_name == 'workflow_dispatch' && 'manual' || 'push' }}
+          TARGET_SHA: ${{ inputs.sha || github.sha }}
+        run: |
+          node "$RUNNER_TEMP/release-tools/run.mjs" --mode "$MODE" --sha "$TARGET_SHA"

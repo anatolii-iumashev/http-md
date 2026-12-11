@@ -33,6 +33,7 @@ includes/vs-code/
 includes/obsidian/
   src/           plugin lifecycle, block processors, runner, response view, settings
   tests/         node:test, must not import obsidian
+scripts/release/ release train: version maths, version writer, ZIP, artifacts, GitHub API
 docs/            RFCs;  ROADMAP.md and this file at the root
 ```
 
@@ -45,7 +46,8 @@ docs/            RFCs;  ROADMAP.md and this file at the root
 | `npm run watch` | esbuild watch mode for the extension |
 | `npm run typecheck` / `npm run typecheck:vscode` | `tsc --noEmit` (strict) for the extension |
 | `npm test` / `npm run test:vscode` | extension tests → `node --test includes/vs-code/dist/tests/*.test.js` |
-| `npm run check` | both hosts: typecheck + tests + builds (run before calling work done) |
+| `npm run test:release` | release-train tests → `node --test scripts/release/tests/*.test.mjs` |
+| `npm run check` | all of it: release logic + both hosts (typecheck + tests + builds) |
 | `npm run package` / `npm run package:vscode` | build `includes/vs-code/dist/http-md-<version>.vsix` |
 | `npm run build:obsidian` | bundle the plugin → `includes/obsidian/dist/http-md-<version>/` |
 | `make build` | build both plugins |
@@ -91,6 +93,29 @@ Rules of thumb:
   and the installed extension version come from it.
 - If the install or the in-editor check cannot be done (no `code` CLI, headless machine), say so
   explicitly in your report instead of silently skipping it.
+
+## Releases
+
+`main` is a release train: [`.github/workflows/release.yml`](.github/workflows/release.yml)
+publishes every commit that is not out yet, oldest first. A push releases the backlog after the
+last `vX.Y.Z` tag; a manual `workflow_dispatch` releases only the chosen commit, which is how the
+first version is published and how a failed run is retried.
+
+- **Do not bump versions by hand.** `includes/vs-code/package.json`,
+  `includes/obsidian/package.json`, `includes/obsidian/manifest.json`, `versions.json` and the
+  workspace entries in `package-lock.json` keep the base version in Git.
+  `scripts/release/prepare-release.mjs <X.Y.Z>` writes the computed version into a throwaway
+  checkout of the commit being released; nothing is committed back.
+- **Choose the bump in the commit subject.** No marker → patch (`0.1.0` → `0.1.1`); `[minor]` →
+  `0.1.1` → `0.2.0`; `[major]` → `0.2.0` → `1.0.0`. Both markers in one subject are rejected.
+  The two hosts always ship together under one number.
+- **A red `npm run check` blocks the release**, not just the pull request: every pending commit is
+  built on its own full SHA.
+- **Never delete or rewrite a published release.** A failed run leaves a draft and the next run
+  resumes it. A published release that lost an asset is a manual repair, not a retry.
+- **Reproduce locally** with `make release-local VERSION=x.y.z`: it writes the version
+  temporarily, runs `npm ci` and `npm run check`, packages both artifacts into `build/release/`
+  and verifies their structure. Revert with the `git checkout` line it prints.
 
 ## Obsidian plugin loop: build → install into a test vault → verify
 

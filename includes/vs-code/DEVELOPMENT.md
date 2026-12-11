@@ -41,6 +41,27 @@ there has no extension host.)
 writes `includes/vs-code/dist/http-md-<version>.vsix`. Install with `make install-vscode` (root)
 or `code --install-extension dist/http-md-<version>.vsix`.
 
+## Releases
+
+Publishing is automated: every commit on `main` becomes its own GitHub Release with
+`http-md-vscode-X.Y.Z.vsix` and `http-md-obsidian-X.Y.Z.zip`, and both hosts share one version
+number. A normal commit bumps the patch; add `[minor]` or `[major]` to the commit subject to raise
+the minor or major (`[minor]` and `[major]` together are rejected).
+
+The version in `package.json` is a base version, not the release version: CI computes the tag,
+writes the version into a throwaway checkout with `scripts/release/prepare-release.mjs` and never
+commits it back. Do not bump `version` by hand for a release.
+
+To reproduce a release locally, from the repository root:
+
+```bash
+make release-local VERSION=0.1.1   # prepares the version, npm ci, npm run check, both artifacts
+```
+
+Both installable files land in `build/release/`; `make release-local` prints the `git checkout`
+line that reverts the temporary version bump. The full contract is in
+[../../docs/specs/release-automation.md](../../docs/specs/release-automation.md).
+
 ## Structure
 
 ```

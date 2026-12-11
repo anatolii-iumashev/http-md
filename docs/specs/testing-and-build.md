@@ -20,6 +20,7 @@ Sources: [package.json](../../package.json), [Makefile](../../Makefile),
 ```
 includes/vs-code   VS Code extension: src/, tests/, syntaxes/, samples/, scripts/
 includes/obsidian  Obsidian plugin: src/, tests/, scripts/, manifest.json, styles.css
+scripts/release    release train: version maths, version writer, ZIP, artifacts, GitHub API
 docs/              RFCs (decision history) and specs (current behavior)
 ```
 
@@ -31,7 +32,8 @@ plus Node built-ins (Obsidian) are external. `dist/` is git-ignored in both pack
 | Command | Purpose |
 | :--- | :--- |
 | `npm install` | Install both workspaces |
-| `npm run check` | `check:vscode` then `check:obsidian` |
+| `npm run check` | Everything a release gate runs: `check:release`, `check:vscode`, `check:obsidian` |
+| `npm run check:release` / `test:release` | Release-train tests (`node --test scripts/release/tests/*.test.mjs`) |
 | `npm run check:vscode` | Typecheck, test and build the extension |
 | `npm run check:obsidian` | Typecheck, test and build the plugin |
 | `npm run build:vscode` | Bundle `includes/vs-code/dist/extension.js` |
@@ -40,6 +42,10 @@ plus Node built-ins (Obsidian) are external. `dist/` is git-ignored in both pack
 | `npm run typecheck:vscode` / `:obsidian` | `tsc --noEmit` |
 | `npm run test:vscode` / `:obsidian` | Build tests, then `node --test dist/tests/*.test.js` |
 | `npm run package` / `package:vscode` | Build `includes/vs-code/dist/http-md-<version>.vsix` |
+| `npm run release:prepare -- X.Y.Z` | Write a version into the version files (temporary, CI use) |
+| `npm run release:collect -- X.Y.Z` | Move the VSIX and build the Obsidian ZIP into `build/release/` |
+| `npm run release:verify -- X.Y.Z` | Read both artifacts back and check their structure |
+| `npm run release:plan -- --mode push` | The whole train; run by the release workflow |
 
 Make targets wrap the same work:
 
@@ -47,6 +53,7 @@ Make targets wrap the same work:
 | :--- | :--- |
 | `make build` | Both packages |
 | `make build-vscode` / `build-obsidian` | One package |
+| `make release-local VERSION=x.y.z` | Prepare, `npm ci`, `npm run check`, both artifacts in `build/release/` |
 | `make install-vscode` | Package and install the newest VSIX with the `code` CLI |
 | `make install-obsidian VAULT=/path` | Build and copy the plugin into `<vault>/.obsidian/plugins/http-md` |
 | `make install` | VS Code always; Obsidian too when `VAULT` is set |
@@ -79,6 +86,22 @@ imports `obsidian`, so it needs no app.
 A change to `includes/vs-code/src/parser`, `src/execute` or `src/render` affects both hosts and must
 keep both suites green. The Obsidian discovery and variable adapters mirror
 `src/requests.ts` and `src/variables.ts`; change them together.
+
+### Release train — 56 tests
+
+Plain `node:test` on `.mjs` modules, no build step, no network: git, the GitHub API and the
+command runner are faked at their seams.
+
+| File | Tests | Covers |
+| :--- | :--- | :--- |
+| [scripts/release/tests/semver.test.mjs](../../scripts/release/tests/semver.test.mjs) | 6 | Strict `X.Y.Z` parsing, tag helpers, ordering, `[minor]`/`[major]`, patch by default |
+| [scripts/release/tests/plan.test.mjs](../../scripts/release/tests/plan.test.mjs) | 9 | Bootstrap `0.1.0`, one batch bumping in order, skip a published commit, resume a draft, conflicts, both markers |
+| [scripts/release/tests/prepare-release.test.mjs](../../scripts/release/tests/prepare-release.test.mjs) | 8 | All five version files, byte-stable rewrite, `minAppVersion` history, idempotency, inconsistency refusals |
+| [scripts/release/tests/zip.test.mjs](../../scripts/release/tests/zip.test.mjs) | 5 | CRC-32, store/deflate round trip, determinism, corrupted input |
+| [scripts/release/tests/artifacts.test.mjs](../../scripts/release/tests/artifacts.test.mjs) | 7 | VSIX and ZIP naming/structure, version checks, source maps and sources excluded |
+| [scripts/release/tests/github.test.mjs](../../scripts/release/tests/github.test.mjs) | 8 | REST client: headers, pagination, draft body, binary upload, notes, error mapping |
+| [scripts/release/tests/publish.test.mjs](../../scripts/release/tests/publish.test.mjs) | 6 | Draft → upload → verify → publish, skip/resume, published releases never rewritten, notes |
+| [scripts/release/tests/git.test.mjs](../../scripts/release/tests/git.test.mjs) | 7 | Tags (peeled), commit ranges, checkout, pending commits, bootstrap refusal |
 
 ## 4. Manual verification — VS Code
 
@@ -147,10 +170,15 @@ Authorization: Bearer {{TOKEN}}
 ## 6. Build artifacts and versions
 
 - VS Code: `dist/extension.js`, `dist/tests/`, `dist/http-md-<version>.vsix` (all ignored). The
-  version comes from `includes/vs-code/package.json` and is bumped there for a packaged release.
-- Obsidian: `dist/http-md-<manifest version>/` and `dist/tests/` (ignored). Bump `manifest.json`
-  and `package.json` together; the build exits when they differ. `versions.json` maps the plugin
+  version comes from `includes/vs-code/package.json`.
+- Obsidian: `dist/http-md-<manifest version>/` and `dist/tests/` (ignored). `manifest.json` and
+  `package.json` must agree — the build exits when they differ. `versions.json` maps the plugin
   version to `minAppVersion`.
+- Release: `build/release/http-md-vscode-X.Y.Z.vsix` and
+  `build/release/http-md-obsidian-X.Y.Z.zip` (ignored), assembled from the two builds above.
+- The version in every manifest is the **base** version (`0.1.0`); a release writes the computed
+  version into a temporary checkout only. Do not bump versions for a release — see
+  [release-automation.md](release-automation.md).
 - The VSIX contains neither the Obsidian package nor sources/tests; see
   [vs-code-host.md](vs-code-host.md) §8.
 

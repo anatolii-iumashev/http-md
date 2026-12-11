@@ -15,8 +15,12 @@ decisions that produced it, not a description of the current state.
 
 | Host | Package | Version | Runtime |
 | :--- | :--- | :--- | :--- |
-| VS Code extension | `includes/vs-code` | `0.2.3` | VS Code 1.85+, desktop, trusted workspace |
+| VS Code extension | `includes/vs-code` | `0.1.0` | VS Code 1.85+, desktop, trusted workspace |
 | Obsidian plugin | `includes/obsidian` | `0.1.0` | Obsidian 1.5+, desktop only |
+
+Both are released together from `main`: one version number, one GitHub Release per commit. The
+version in the repository is the base version, not the release version — see
+[release-automation.md](release-automation.md).
 
 Both hosts execute the same `http`, `rest` and `httpie` Markdown blocks. The VS Code host also
 executes standalone `.http`, `.rest` and `.httpie` files; the Obsidian host does not.
@@ -32,6 +36,7 @@ executes standalone `.http`, `.rest` and `.httpie` files; the Obsidian host does
 | [vs-code-host.md](vs-code-host.md) | Activation, CodeLens, commands, keybindings, settings, Trusted Workspace, compatibility. |
 | [obsidian-host.md](obsidian-host.md) | Plugin lifecycle, Reading view, cursor command, source re-identification, sidebar view, vault paths. |
 | [testing-and-build.md](testing-and-build.md) | Workspace layout, scripts, test suites, build artifacts, manual verification loops. |
+| [release-automation.md](release-automation.md) | Version contract, release train, installable artifacts, publication and recovery. |
 
 ## Shared invariants
 

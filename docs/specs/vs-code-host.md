@@ -22,7 +22,7 @@ Sources: [extension.ts](../../includes/vs-code/src/extension.ts),
 | Field | Value |
 | :--- | :--- |
 | Extension id | `aiiddqd.http-md` |
-| Version | `0.2.3` |
+| Version | `0.1.0` (base version; each release rewrites it — see [release-automation.md](release-automation.md)) |
 | VS Code engine | `^1.85.0` |
 | Main bundle | `dist/extension.js` (esbuild, `vscode` external) |
 

@@ -2,6 +2,9 @@
 dist/
 *.vsix
 
+# release artifacts assembled by scripts/release (see docs/specs/release-automation.md)
+build/
+
 # dependencies
 node_modules/
 
