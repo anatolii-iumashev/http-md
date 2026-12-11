@@ -1,7 +1,7 @@
 ---
 title: "Подсветка HTTP-ответов в Obsidian"
 type: rfc
-status: delivery
+status: implemented
 created: 2026-12-11
 ---
 
@@ -13,7 +13,7 @@ created: 2026-12-11
 
 ## Контекст
 
-**Ситуация.** Общий `formatResponse()` уже возвращает единый текст для обоих хостов, а `CompletedRun` содержит исходные `ResponseData`. Спецификация [responses.md](../specs/responses.md) фиксирует, что VS Code использует грамматику `http-md-response`, а Obsidian выводит `state.formatted` через `<pre>.setText()` в [view.ts](../../includes/obsidian/src/view.ts).
+**Ситуация.** Общий `formatResponse()` уже возвращает единый текст для обоих хостов, а `CompletedRun` содержит исходные `ResponseData`. Спецификация [responses.md](../../specs/responses.md) фиксирует, что VS Code использует грамматику `http-md-response`, а Obsidian выводит `state.formatted` через `<pre>.setText()` в [view.ts](../../../includes/obsidian/src/view.ts).
 
 **Осложнение.** В Obsidian нет TextMate-грамматик VS Code, а переносить ответ в Markdown или HTML нельзя: тело может содержать разметку, fenced-блоки и script-подобные строки. При этом публичный Obsidian API предоставляет `loadPrism()`, но загрузка и токенизация асинхронны относительно обновлений `LastRun`.
 
@@ -165,7 +165,7 @@ created: 2026-12-11
 
 **Минусы:** новая зависимость и увеличение `main.js`, хотя Obsidian уже предоставляет публичный `loadPrism()` и темы знают его классы.
 
-**Компромисс:** отклонено для этой версии; можно пересмотреть только если публичный API не покроет поддерживаемые языки.
+**Компромисс:** отклонено для этой версии. Проверено 2026-12-11 на `prismjs@1.30.0`: core + `json`/`markup`/`css`/`clike`/`javascript` увеличивает `main.js` с 69 241 до 121 564 байт (gzip: 17 787 → 31 476), требует выставить `window.Prism.manual = true` до загрузки (иначе полный Prism автоматически подсвечивает все `language-*` элементы Obsidian) и заменяет глобальный `Prism`. `highlight.js` возвращает HTML-строку, поэтому не подходит под инвариант text-node-only DOM без дополнительного парсинга и другой палитры классов. Пересмотреть только если публичный API не покроет поддерживаемые языки.
 
 ## Заметки
 
@@ -179,21 +179,21 @@ created: 2026-12-11
 
 ### 1. Автотесты
 
-- [tests/highlight.test.ts](../../includes/obsidian/tests/highlight.test.ts) — модель подсветки: точное восстановление `formatted`, native JSON и raw HTTPie, выбор языка тела, plain/binary/oversized, маскирование и generation ID.
-- [tests/runner.test.ts](../../includes/obsidian/tests/runner.test.ts) — ответ по-прежнему доходит до view, секреты маскируются, latest-run-wins.
+- [tests/highlight.test.ts](../../../includes/obsidian/tests/highlight.test.ts) — модель подсветки: точное восстановление `formatted`, native JSON и raw HTTPie, выбор языка тела, plain/binary/oversized, маскирование и generation ID.
+- [tests/runner.test.ts](../../../includes/obsidian/tests/runner.test.ts) — ответ по-прежнему доходит до view, секреты маскируются, latest-run-wins.
 - Запуск: `npm run check:obsidian` (typecheck + тесты + сборка).
 
 ### 2. Сборка
 
 - `npm run build:obsidian` — в `includes/obsidian/dist/http-md-<version>/` обновлены `main.js` и `styles.css`.
-- [includes/obsidian/src/view.ts](../../includes/obsidian/src/view.ts) — `renderState()` сразу пишет plain text, затем асинхронно заменяет его подсвеченным DOM.
-- [includes/obsidian/src/highlight.ts](../../includes/obsidian/src/highlight.ts) — разбор `formatted` на сегменты и выбор грамматики.
-- [includes/obsidian/src/generation.ts](../../includes/obsidian/src/generation.ts) — generation ID, отбрасывающий устаревший async render.
+- [includes/obsidian/src/view.ts](../../../includes/obsidian/src/view.ts) — `renderState()` сразу пишет plain text, затем асинхронно заменяет его подсвеченным DOM.
+- [includes/obsidian/src/highlight.ts](../../../includes/obsidian/src/highlight.ts) — разбор `formatted` на сегменты и выбор грамматики.
+- [includes/obsidian/src/generation.ts](../../../includes/obsidian/src/generation.ts) — generation ID, отбрасывающий устаревший async render.
 
 ### 3. Ручная проверка в Obsidian
 
 - Установка: `make install-obsidian VAULT=/path/to/test-vault`, затем включить **http-md** в Settings → Community plugins и перезагрузить приложение.
-- [docs/specs/testing-and-build.md](../specs/testing-and-build.md) — матрица ручной проверки Obsidian, включая `demo`-запросы и враждебную разметку.
-- [includes/obsidian/README.md](../../includes/obsidian/README.md) — раздел Response описывает подсветку и fallback.
+- [docs/specs/testing-and-build.md](../../specs/testing-and-build.md) — матрица ручной проверки Obsidian, включая `demo`-запросы и враждебную разметку.
+- [includes/obsidian/README.md](../../../includes/obsidian/README.md) — раздел Response описывает подсветку и fallback.
 - Проверить в light и dark theme: native JSON, HTML, HTTPie CLI и 404 показывают разные цвета статуса, заголовков и тела; тело с `<img>`, `<script>`, Markdown-ссылками и fence-подобными строками остаётся неактивным текстом.
 - Быстро отправить два запроса подряд и убедиться, что в sidebar остаётся ответ последнего; закрыть/открыть view, нажать Repeat и Copy/Save и сверить точный текст с `state.formatted`.
