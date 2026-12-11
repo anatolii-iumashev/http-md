@@ -19,7 +19,7 @@ import {
   parseVersion,
   releaseVersionOfTag,
 } from './semver.mjs';
-import { isSameCommit, shortSha } from './util.mjs';
+import { assetNames, isSameCommit, shortSha } from './util.mjs';
 
 /**
  * Release notes: GitHub-generated notes plus what is released, its artifact and
@@ -98,7 +98,7 @@ export async function publishCommit({
         `${shortSha(sha)} already has published release ${existing.tag}, but the plan says ${tag}.`,
       );
     }
-    const missing = expected.filter((name) => !existing.assets.some((asset) => asset.name === name));
+    const missing = expected.filter((name) => !assetNames(existing).includes(name));
     if (missing.length > 0) {
       throw new ReleaseError(
         `${existing.tag} is published without ${missing.join(', ')}; a public release is never rewritten.`,

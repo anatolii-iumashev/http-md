@@ -46,7 +46,7 @@ plus Node built-ins (Obsidian) are external. `dist/` is git-ignored in both pack
 | `npm run release:package -- <host> X.Y.Z` | Build, move and verify one host's artifact into `build/release/` |
 | `npm run release:collect -- <host> X.Y.Z` | Move the built VSIX or build the Obsidian ZIP into `build/release/` |
 | `npm run release:verify -- <host> X.Y.Z` | Read one host's artifact back and check its structure |
-| `npm run release:plan -- --host <host> --mode push` | One host's train; run by its release workflow |
+| `npm run release:plan -- --host <host>` | Release one commit for one host; run by its workflow |
 
 Make targets wrap the same work:
 
@@ -89,22 +89,22 @@ A change to `includes/vs-code/src/parser`, `src/execute` or `src/render` affects
 keep both suites green. The Obsidian discovery and variable adapters mirror
 `src/requests.ts` and `src/variables.ts`; change them together.
 
-### Release trains — 80 tests
+### Release tooling — 69 tests
 
 Plain `node:test` on `.mjs` modules, no build step, no network: git, the GitHub API and the
-command runner are faked at their seams. Each host has its own train, so most fixtures name one.
+command runner are faked at their seams. Each host is released separately, so most fixtures name one.
 
 | File | Tests | Covers |
 | :--- | :--- | :--- |
 | [scripts/release/tests/semver.test.mjs](../../scripts/release/tests/semver.test.mjs) | 8 | Strict `X.Y.Z` parsing, shared and per-host tag helpers, legacy tags, ordering, `[minor]`/`[major]`, patch by default |
-| [scripts/release/tests/hosts.test.mjs](../../scripts/release/tests/hosts.test.mjs) | 6 | Which paths feed which host: shared core, root manifests, docs and workflows |
-| [scripts/release/tests/plan.test.mjs](../../scripts/release/tests/plan.test.mjs) | 15 | Bootstrap `0.1.0` per host, independent numbering, ignored commits, batch bumps in order, skip a published commit, resume a draft, conflicts, both markers |
+| [scripts/release/tests/hosts.test.mjs](../../scripts/release/tests/hosts.test.mjs) | 3 | Per-host tag prefix, release title and artifact name; one file per host |
+| [scripts/release/tests/plan.test.mjs](../../scripts/release/tests/plan.test.mjs) | 15 | One commit per run: first release `0.1.0`, independent numbering, marker bumps, skip a published commit, resume a draft, conflicts, both markers |
 | [scripts/release/tests/prepare-release.test.mjs](../../scripts/release/tests/prepare-release.test.mjs) | 10 | One host's version files only, byte-stable rewrite, `minAppVersion` history, idempotency, inconsistency refusals |
 | [scripts/release/tests/zip.test.mjs](../../scripts/release/tests/zip.test.mjs) | 5 | CRC-32, store/deflate round trip, determinism, corrupted input |
 | [scripts/release/tests/artifacts.test.mjs](../../scripts/release/tests/artifacts.test.mjs) | 9 | One asset per host: VSIX and ZIP naming/structure, version checks, source maps and sources excluded |
 | [scripts/release/tests/github.test.mjs](../../scripts/release/tests/github.test.mjs) | 8 | REST client: headers, pagination, draft body, binary upload, notes, error mapping |
 | [scripts/release/tests/publish.test.mjs](../../scripts/release/tests/publish.test.mjs) | 8 | Draft → upload → verify → publish per host, two releases on one commit, skip/resume, published releases never rewritten, notes |
-| [scripts/release/tests/git.test.mjs](../../scripts/release/tests/git.test.mjs) | 11 | Tags (peeled), commit ranges with changed paths, root and merge commits, checkout, pending commits per host, bootstrap and manual overrides |
+| [scripts/release/tests/git.test.mjs](../../scripts/release/tests/git.test.mjs) | 3 | Tags (peeled), one commit's subject, resolving and checking out a revision |
 
 ## 4. Manual verification — VS Code
 

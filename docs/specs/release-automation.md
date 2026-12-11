@@ -7,12 +7,14 @@ rfc: ../rfc/github-release-automation.md
 
 # Spec: Release automation
 
-The two hosts are released independently. [`.github/workflows/release-vscode.yml`](../../.github/workflows/release-vscode.yml)
-and [`.github/workflows/release-obsidian.yml`](../../.github/workflows/release-obsidian.yml) each
-publish one GitHub Release per commit that changes their host, tagged `vscode-vX.Y.Z` or
-`obsidian-vX.Y.Z`, carrying exactly one ready-to-install file and its own version. Checks,
-versioning, packaging and publication run in GitHub Actions; nothing is published to a plugin
-registry.
+The two hosts are released independently and always by hand. Three GitHub Actions entries cover
+it: [`release-vscode.yml`](../../.github/workflows/release-vscode.yml),
+[`release-obsidian.yml`](../../.github/workflows/release-obsidian.yml) and
+[`release-both.yml`](../../.github/workflows/release-both.yml). Each run releases **one commit**:
+`vscode-vX.Y.Z` with the VSIX, `obsidian-vX.Y.Z` with the ZIP, or both at once. Nothing is
+published automatically on push, and no run releases more than the commit it was started for.
+Checks, versioning, packaging and publication run in GitHub Actions; nothing is published to a
+plugin registry.
 
 Sources: [scripts/release/](../../scripts/release/), [.github/workflows/check.yml](../../.github/workflows/check.yml),
 [Makefile](../../Makefile), [package.json](../../package.json).
@@ -33,6 +35,8 @@ Each host owns a SemVer number, a tag namespace and a release:
 | `[major]` | major, rest reset | `vscode-v0.2.0` → `vscode-v1.0.0` |
 | `[minor]` and `[major]` | rejected before anything is published | — |
 
+- The marker is read from the subject of the commit being released, so the bump is chosen when the
+  commit is written, not when the action runs.
 - The first release of a host is `0.1.0` whatever the marker; “alpha” is a product stage, not a
   SemVer suffix, and a zero major does not make a release a prerelease.
 - The next version of a host comes from the highest tag **of that host** (drafts included through
@@ -40,49 +44,45 @@ Each host owns a SemVer number, a tag namespace and a release:
 - The shared tags `vX.Y.Z` of the previous unified train count as a release of **both** hosts at
   that version: they are the base of each train until it publishes again, and they are never moved.
 - The version files keep a **base version** in Git. A release writes the computed version into a
-  throwaway checkout of the commit being released, so `main` never receives a version commit and no
-  release can trigger itself. An Obsidian release does not touch the VS Code files, and the other
-  way round.
+  throwaway checkout of the commit being released, so `main` never receives a version commit. An
+  Obsidian release does not touch the VS Code files, and the other way round.
 
 Source: [scripts/release/semver.mjs](../../scripts/release/semver.mjs),
 [tests/semver.test.mjs](../../scripts/release/tests/semver.test.mjs).
 
-## 2. Which commits release which host
+## 2. Starting a release
 
-A commit releases a host only when it changes something that host is built from:
+A release starts only from **Actions → Run workflow**, on one of:
 
-| Changed paths | Releases |
+| Action | Releases |
 | :--- | :--- |
-| `includes/vs-code/**` except the shared core | `vscode` |
-| `includes/vs-code/src/parser/`, `includes/vs-code/src/execute/`, `includes/vs-code/src/render.ts` | both — the Obsidian plugin bundles them |
-| `includes/obsidian/**` | `obsidian` |
-| `package.json`, `package-lock.json` at the root | both — shared dependencies and workspace scripts |
-| anything else (`docs/`, `.github/`, `scripts/`, `*.md`, `Makefile`) | nothing |
+| `release vscode` | the VS Code extension for the chosen commit |
+| `release obsidian` | the Obsidian plugin for the chosen commit |
+| `release both` | both hosts for the chosen commit, one after another |
 
-A skipped commit consumes no version: the number only moves when that host publishes. A manual
-`workflow_dispatch` releases the chosen commit even when it changes nothing of that host, which is
-how a failed run is retried; the bootstrap push of a repository without any release does the same
-for both hosts, so each train starts at `0.1.0`.
+The `sha` input is optional and defaults to the commit the action runs on, i.e. the head of the
+branch it was started from. A run never sweeps up earlier commits: a commit that was skipped stays
+unreleased until it is chosen explicitly.
 
-Source: [scripts/release/hosts.mjs](../../scripts/release/hosts.mjs),
-[tests/hosts.test.mjs](../../scripts/release/tests/hosts.test.mjs).
+`release both` is a third, self-contained workflow: it runs the two hosts one after another in a
+single job, so a failure stops before the second host. Re-running it skips whatever is already
+published, so a half-finished pair is completed, not duplicated.
 
-## 3. Planning a run
+Nothing releases on push. `main` is still checked by
+[check.yml](../../.github/workflows/check.yml) on every push, because a release run is the only
+other gate and it is manual.
+
+## 3. Planning one commit
 
 [scripts/release/run.mjs](../../scripts/release/run.mjs) owns one host's run:
 
 1. fetch tags, read every GitHub release (drafts included);
-2. pick the pending commits — for a push, everything after that host's newest published release;
-   when the host has never released, everything after the newest release of any host, so the old
-   history is not replayed; `workflow_dispatch` takes the chosen commit only;
-3. compute one version per relevant commit, oldest first, in a detached checkout of its own full
-   SHA;
+2. resolve the commit (`--sha`, or `HEAD` in the checked-out tree) and read its subject;
+3. compute the version and decide what to do;
 4. clean `dist/`, write that host's version, `npm ci`, `npm run check`, build the host's artifact,
    verify its structure, publish.
 
-A push to a repository without any release publishes its own `HEAD` as `0.1.0` for both hosts.
-
-For each commit the plan says one of:
+For the commit the plan says one of:
 
 | Action | When |
 | :--- | :--- |
@@ -90,10 +90,9 @@ For each commit the plan says one of:
 | `resume` | a draft of this host exists for the same commit; its saved tag already names the version |
 | `skip` | a published release of this host with its asset already exists for the commit |
 
-Any of these stops the run **before** publishing anything: a commit with both markers, a version
-already used by a tag or release of the same host on another commit, a published release that lost
-its asset, a draft older than the latest published version. A build or check failure stops the
-queue at that commit; earlier commits of the same batch stay published.
+These stop the run **before** publishing anything: a commit with both markers, a version already
+used by a tag or release of the same host on another commit, a published release that lost its
+asset, a draft older than the latest published version. A build or check failure publishes nothing.
 
 Source: [scripts/release/plan.mjs](../../scripts/release/plan.mjs),
 [tests/plan.test.mjs](../../scripts/release/tests/plan.test.mjs),
@@ -132,11 +131,11 @@ Publication of one commit for one host is two-phase, through the REST API with `
 
 - One commit may carry two releases, one per host, each with its own tag and asset.
 - A published release and its assets are never deleted or overwritten.
-- A rerun for a finished commit is a no-op; a rerun after a failed upload resumes the draft and
-  replaces only the incomplete asset.
+- Re-running the action for a finished commit is a no-op; a rerun after a failed upload resumes the
+  draft and replaces only the incomplete asset.
 - `concurrency.group: release-vscode` / `release-obsidian` with `cancel-in-progress: false`
-  serialises pushes and manual runs **per host**; a running release is never cancelled, and the two
-  trains never block each other.
+  serialises runs **per host**; a running release is never cancelled, and the two trains never
+  block each other. `release-both` has its own group on top.
 - Each workflow has `contents: read` by default and `contents: write` on its release job only; no
   PAT, no third-party release action, official actions pinned to full commit SHAs.
 
@@ -144,12 +143,12 @@ Source: [scripts/release/publish.mjs](../../scripts/release/publish.mjs),
 [scripts/release/github.mjs](../../scripts/release/github.mjs),
 [tests/publish.test.mjs](../../scripts/release/tests/publish.test.mjs).
 
-## 6. Pull requests and branches
+## 6. Pull requests, branches and `main`
 
 [.github/workflows/check.yml](../../.github/workflows/check.yml) runs `npm ci` and `npm run check`
 on Node.js 22 for every pull request and every push, `main` included. It has `contents: read` and
-never publishes. `main` is covered here because a release train only builds the commits that touch
-its own host, so a documentation or tooling commit would otherwise reach `main` without the gate.
+never publishes. `main` is covered because the release actions are manual: a commit that is never
+released, or released later, must still pass the gate when it lands.
 
 `npm run check` covers the release logic first (`check:release`) and then both hosts, so every
 release job and the PR job run the same gate.
@@ -165,6 +164,9 @@ That writes the version of the selected hosts, runs `npm ci` and `npm run check`
 verifies their artifacts into `build/release/`. It prints the `git checkout` line that reverts the
 temporary version bump; the artifacts stay in `build/release/`, which is git-ignored.
 
+`node scripts/release/run.mjs --host vscode --dry-run` prints what the next release of that host
+would be, without building or publishing.
+
 The individual steps are also available as `npm run release:prepare -- <host> <version>`,
 `npm run release:package -- <host> <version>`, `npm run release:collect`,
 `npm run release:pack-obsidian` and `npm run release:verify`.
@@ -176,5 +178,7 @@ The individual steps are also available as `npm run release:prepare -- <host> <v
 - No signing of the artifacts and no automatic update of installed plugins.
 - A publicly incomplete release, or a tag moved by hand, needs manual repair; the workflow stops
   rather than overwriting it.
+- Releases appear only when someone starts the action, so a merge can sit unreleased until it is
+  picked. That is deliberate: the two lines are released when they are ready, not on every push.
 - The Releases page interleaves the two trains by date; each title starts with `http-md VS Code` or
   `http-md Obsidian` so the host is visible in the list.

@@ -43,7 +43,8 @@ download `http-md-obsidian-X.Y.Z.zip` from the
 [releases page](https://github.com/anatolii-iumashev/http-md/releases), unpack it into
 `<vault>/.obsidian/plugins/` so that `.obsidian/plugins/http-md/manifest.json` exists, and enable
 the plugin. The release title starts with `http-md Obsidian` and names the version; it carries this
-file only. The VS Code extension is released separately, so it may have a different version.
+file only. Releases are started by hand for one commit, and the VS Code extension is released
+separately, so the two versions may differ.
 
 From a checkout:
 

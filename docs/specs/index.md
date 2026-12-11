@@ -18,9 +18,9 @@ decisions that produced it, not a description of the current state.
 | VS Code extension | `includes/vs-code` | `0.1.0` | VS Code 1.85+, desktop, trusted workspace |
 | Obsidian plugin | `includes/obsidian` | `0.1.3` | Obsidian 1.5+, desktop only |
 
-Each host is released from `main` on its own: its own version, its own tag
-(`vscode-vX.Y.Z` / `obsidian-vX.Y.Z`) and its own GitHub Release with one file, at the commits that
-change that host. The version in the repository is the base version, not the release version — see
+Each host is released on its own, by hand and one commit at a time: its own version, its own tag
+(`vscode-vX.Y.Z` / `obsidian-vX.Y.Z`) and its own GitHub Release with one file. The version in the
+repository is the base version, not the release version — see
 [release-automation.md](release-automation.md).
 
 Both hosts execute the same `http`, `rest` and `httpie` Markdown blocks. The VS Code host also
@@ -37,7 +37,7 @@ executes standalone `.http`, `.rest` and `.httpie` files; the Obsidian host does
 | [vs-code-host.md](vs-code-host.md) | Activation, CodeLens, commands, keybindings, settings, Trusted Workspace, compatibility. |
 | [obsidian-host.md](obsidian-host.md) | Plugin lifecycle, Reading view, cursor command, source re-identification, sidebar view, vault paths. |
 | [testing-and-build.md](testing-and-build.md) | Workspace layout, scripts, test suites, build artifacts, manual verification loops. |
-| [release-automation.md](release-automation.md) | Per-host version contract, the two release trains, installable artifacts, publication and recovery. |
+| [release-automation.md](release-automation.md) | Per-host version contract, manual release actions, installable artifacts, publication and recovery. |
 
 ## Shared invariants
 

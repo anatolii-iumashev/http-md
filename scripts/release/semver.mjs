@@ -6,7 +6,7 @@
 // matching component). Nothing in this file touches the file system, git or the
 // network, so it is unit-tested directly.
 
-import { HOSTS, isHost } from './hosts.mjs';
+import { isHost } from './hosts.mjs';
 
 const VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const RELEASE_TAG_PATTERN = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -110,21 +110,6 @@ export function versionOfHostTag(host, tag) {
 export function releaseVersionOfTag(host, tag) {
   return versionOfHostTag(host, tag) ?? versionOfTag(tag);
 }
-
-/**
- * The version any release tag carries, whichever host it belongs to:
- * `vscode-v1.2.3`, `obsidian-v1.2.3` or a legacy shared `v1.2.3`.
- */
-export function releaseVersionOfAnyTag(tag) {
-  for (const host of HOSTS) {
-    const version = versionOfHostTag(host, tag);
-    if (version) {
-      return version;
-    }
-  }
-  return versionOfTag(tag);
-}
-
 
 /** The highest version of a list, or `null` when the list holds none. */
 export function maxVersion(versions) {

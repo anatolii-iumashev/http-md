@@ -1,13 +1,11 @@
-// Release planning for one host: which commit becomes which version, and what
-// to do with a release that already exists for that commit.
+// Release planning for one host and one commit: which version that commit
+// gets, and what to do when a release for it already exists.
 //
-// Inputs are plain data so the whole decision is unit-tested without git or the
-// GitHub API: `commits` is the pending range oldest → newest (each with the
-// paths it changes), `tags` is every tag with its commit, `releases` is every
-// GitHub release (drafts included) with its asset names.
+// Inputs are plain data so the decision is unit-tested without git or the
+// GitHub API: `tags` is every repository tag with its commit, `releases` is
+// every GitHub release (drafts included) with its asset names.
 
 import { expectedAssetNames } from './artifacts.mjs';
-import { hostsForPaths } from './hosts.mjs';
 import {
   ReleaseError,
   assertHost,
@@ -20,27 +18,24 @@ import {
   releaseVersionOfTag,
   versionsEqual,
 } from './semver.mjs';
-import { isSameCommit, shortSha } from './util.mjs';
+import { assetNames, isSameCommit, shortSha } from './util.mjs';
 
 export { isSameCommit, shortSha };
 
 export const ACTIONS = ['create', 'resume', 'skip'];
 
 /**
+ * Plans the release of one commit for one host.
+ *
  * @param {object} input
- * @param {'vscode'|'obsidian'} input.host the train being planned
- * @param {Array<{ sha: string, subject: string, paths: string[] }>} input.commits pending commits, oldest first
+ * @param {'vscode'|'obsidian'} input.host which host is being released
+ * @param {{ sha: string, subject: string }} input.commit the commit to release
  * @param {Array<{ name: string, sha: string }>} input.tags every repository tag
- * @param {Array<{ tag: string, sha: string, draft: boolean, assets: string[] }>} input.releases every GitHub release
- * @param {boolean} [input.includeUnrelated] plan commits that touch no file of this host
- *   (a manual run releases the chosen commit even when it does not change the host)
- * @returns {{ entries: Array<object>, ignored: Array<object>, errors: string[] }}
+ * @param {Array<{ tag: string, sha: string, draft: boolean, assets: Array<string|{ name: string }> }>} input.releases every GitHub release
+ * @returns {{ entry: object|null, previousTag: string|null, errors: string[] }}
  */
-export function computePlan({ host, commits, tags, releases, includeUnrelated = false }) {
+export function planRelease({ host, commit, tags, releases }) {
   assertHost(host);
-  const errors = [];
-  const entries = [];
-  const ignored = [];
 
   // Only this host's releases and tags count: the legacy shared `vX.Y.Z` tags
   // of the unified train belong to both hosts, another host's tags to neither.
@@ -50,83 +45,91 @@ export function computePlan({ host, commits, tags, releases, includeUnrelated = 
   const hostReleases = releases
     .map((release) => ({ ...release, version: releaseVersionOfTag(host, release.tag) }))
     .filter((release) => release.version);
+  const published = hostReleases.filter((release) => !release.draft);
+  const previousTag = highestTag([...hostTags, ...published]);
 
-  // The published history is the tags plus published releases; drafts are
-  // deliberately excluded, because a draft belongs to a commit that is still
-  // pending and must keep its own version.
-  let cursor = maxVersion([
-    ...hostTags.map((tag) => tag.version),
-    ...hostReleases.filter((release) => !release.draft).map((release) => release.version),
-  ]);
-
-  for (const commit of commits) {
-    if (!includeUnrelated && !hostsForPaths(commit.paths).includes(host)) {
-      ignored.push(commit);
-      continue;
-    }
-
-    const published = hostReleases.find(
-      (release) => !release.draft && isSameCommit(release.sha, commit.sha),
+  const existing = published.find((release) => isSameCommit(release.sha, commit.sha));
+  if (existing) {
+    const version = formatVersion(existing.version);
+    const missing = expectedAssetNames(host, version).filter(
+      (name) => !assetNames(existing).includes(name),
     );
-    if (published) {
-      const version = published.version;
-      const missing = expectedAssetNames(host, formatVersion(version)).filter(
-        (name) => !published.assets.includes(name),
-      );
-      if (missing.length > 0) {
-        errors.push(
-          `${shortSha(commit.sha)}: release ${published.tag} is published without ${missing.join(', ')}; ` +
+    if (missing.length > 0) {
+      return {
+        entry: null,
+        previousTag,
+        errors: [
+          `${shortSha(commit.sha)}: release ${existing.tag} is published without ${missing.join(', ')}; ` +
             'a public release is never rewritten, so fix it by hand.',
-        );
-        continue;
-      }
-      entries.push({ ...commit, version: formatVersion(version), action: 'skip' });
-      cursor = later(cursor, version);
-      continue;
+        ],
+      };
     }
-
-    const draft = hostReleases.find(
-      (release) => release.draft && isSameCommit(release.sha, commit.sha),
-    );
-    if (draft) {
-      const version = draft.version;
-      if (cursor && compareVersions(version, cursor) <= 0) {
-        errors.push(
-          `${shortSha(commit.sha)}: draft ${draft.tag} is not newer than the published ${hostTag(host, cursor)}; ` +
-            'delete the stale draft before releasing.',
-        );
-        continue;
-      }
-      entries.push({ ...commit, version: formatVersion(version), action: 'resume' });
-      cursor = version;
-      continue;
-    }
-
-    let version;
-    try {
-      bumpLevel(commit.subject);
-      version = nextVersion(cursor, commit.subject);
-    } catch (error) {
-      if (error instanceof ReleaseError) {
-        errors.push(`${shortSha(commit.sha)}: ${error.message}`);
-        continue;
-      }
-      throw error;
-    }
-
-    const conflict = findVersionConflict(version, commit.sha, host, { hostTags, hostReleases });
-    if (conflict) {
-      errors.push(
-        `${shortSha(commit.sha)}: ${hostTag(host, version)} is already used by ${conflict}.`,
-      );
-      continue;
-    }
-
-    entries.push({ ...commit, version: formatVersion(version), action: 'create' });
-    cursor = version;
+    return { entry: { ...commit, version, action: 'skip' }, previousTag, errors: [] };
   }
 
-  return { entries, ignored, errors };
+  const draft = hostReleases.find(
+    (release) => release.draft && isSameCommit(release.sha, commit.sha),
+  );
+  if (draft) {
+    const latest = maxVersion(published.map((release) => release.version));
+    if (latest && compareVersions(draft.version, latest) <= 0) {
+      return {
+        entry: null,
+        previousTag,
+        errors: [
+          `${shortSha(commit.sha)}: draft ${draft.tag} is not newer than the published ${hostTag(host, latest)}; ` +
+            'delete the stale draft before releasing.',
+        ],
+      };
+    }
+    return {
+      entry: { ...commit, version: formatVersion(draft.version), action: 'resume' },
+      previousTag,
+      errors: [],
+    };
+  }
+
+  let version;
+  try {
+    // Read the markers first: the first release of a host is always 0.1.0, but a
+    // subject with both markers is an error whatever the history says.
+    bumpLevel(commit.subject);
+    version = nextVersion(
+      maxVersion([...hostTags, ...published].map((candidate) => candidate.version)),
+      commit.subject,
+    );
+  } catch (error) {
+    if (error instanceof ReleaseError) {
+      return { entry: null, previousTag, errors: [`${shortSha(commit.sha)}: ${error.message}`] };
+    }
+    throw error;
+  }
+
+  const conflict = findVersionConflict(version, commit.sha, host, { hostTags, hostReleases });
+  if (conflict) {
+    return {
+      entry: null,
+      previousTag,
+      errors: [
+        `${shortSha(commit.sha)}: ${hostTag(host, version)} is already used by ${conflict}.`,
+      ],
+    };
+  }
+
+  return {
+    entry: { ...commit, version: formatVersion(version), action: 'create' },
+    previousTag,
+    errors: [],
+  };
+}
+
+/** The tag of the highest published version, for GitHub's generated notes. */
+function highestTag(candidates) {
+  const best = maxVersion(candidates.map((candidate) => candidate.version));
+  if (!best) {
+    return null;
+  }
+  return candidates.find((candidate) => versionsEqual(candidate.version, best))?.name ?? null;
 }
 
 function findVersionConflict(version, sha, host, { hostTags, hostReleases }) {
@@ -139,11 +142,4 @@ function findVersionConflict(version, sha, host, { hostTags, hostReleases }) {
     return `${release.draft ? 'draft' : 'release'} ${release.tag} on ${shortSha(release.sha)}`;
   }
   return null;
-}
-
-function later(left, right) {
-  if (!left) {
-    return right;
-  }
-  return compareVersions(right, left) > 0 ? right : left;
 }

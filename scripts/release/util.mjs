@@ -17,3 +17,14 @@ export function isSameCommit(left, right) {
   const b = String(right).toLowerCase();
   return a.startsWith(b) || b.startsWith(a);
 }
+
+/**
+ * Asset names of a release. The GitHub client normalizes assets to
+ * `{ id, name, size }`; a plain name is accepted too, so a fixture cannot hide a
+ * broken comparison.
+ */
+export function assetNames(release) {
+  return (release?.assets ?? [])
+    .map((asset) => (typeof asset === 'string' ? asset : asset?.name))
+    .filter(Boolean);
+}

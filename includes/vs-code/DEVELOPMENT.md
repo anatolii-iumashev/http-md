@@ -43,10 +43,10 @@ or `code --install-extension dist/http-md-<version>.vsix`.
 
 ## Releases
 
-Publishing is automated per host. A commit that changes the extension (or the shared core it is
-built from) becomes its own GitHub Release with `http-md-vscode-X.Y.Z.vsix`, tagged
-`vscode-vX.Y.Z`. The Obsidian plugin has a separate train, a separate tag and its own number, so a
-change under `includes/obsidian` never moves the extension's version.
+Publishing is automated but manual: start **Actions → release vscode** (or **release both**) for one
+commit, and it becomes a GitHub Release with `http-md-vscode-X.Y.Z.vsix`, tagged `vscode-vX.Y.Z`.
+Nothing is published on push. The Obsidian plugin has its own action, its own tag and its own
+number, so a change under `includes/obsidian` never moves the extension's version.
 
 A normal commit bumps the extension's patch; add `[minor]` or `[major]` to the commit subject to
 raise its minor or major (`[minor]` and `[major]` together are rejected).

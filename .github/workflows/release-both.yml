@@ -1,0 +1,56 @@
+name: release both
+
+# Manual release of both hosts for the same commit: one VS Code Release and one
+# Obsidian Release, each with its own version and its own file. The hosts are
+# released one after another in a single job, so a failure stops before the
+# second one; re-running the action skips whatever is already published.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit to release (defaults to the commit the action runs on)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+# A `release both` run holds both hosts for its duration, so it never overlaps a
+# single-host run of either line.
+concurrency:
+  group: release-both
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: release both hosts for one commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the commit to release
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.sha || github.sha }}
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      # The release is built in a detached checkout of its commit, so the tools
+      # are copied out of the working tree first.
+      - name: Stage the release tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/release-tools"
+          cp scripts/release/*.mjs "$RUNNER_TEMP/release-tools/"
+
+      - name: Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node "$RUNNER_TEMP/release-tools/run.mjs" --host vscode
+          node "$RUNNER_TEMP/release-tools/run.mjs" --host obsidian

@@ -29,18 +29,17 @@ The two plugins are released separately, each with its own version and its own G
   Settings → Community plugins.
 
 A release title starts with `http-md VS Code` or `http-md Obsidian` and carries the artifact version;
-each release has exactly one file. Because a commit releases only the plugin it changed, the two
-versions do not match. Start at the
+each release has exactly one file. The two plugins are released by hand, one commit at a time, so
+their versions do not match. Start at the
 [releases page](https://github.com/anatolii-iumashev/http-md/releases).
 
 ## Versions
 
 Each host has its own version, derived from its own tag (`vscode-vX.Y.Z`, `obsidian-vX.Y.Z`): a
 normal commit bumps that host's patch, `[minor]` in the commit subject bumps its minor, `[major]`
-bumps its major (`[minor]` and `[major]` together are rejected). A commit releases a plugin only
-when it changes `includes/<host>/` or the shared core (`includes/vs-code/src/parser`,
-`src/execute`, `src/render.ts`) or the root `package.json` / `package-lock.json`; documentation and
-workflows release nothing. Versions are computed in CI and written only into the artifacts — the
+bumps its major (`[minor]` and `[major]` together are rejected). Releases are started by hand in
+Actions — **release vscode**, **release obsidian** or **release both** — for one chosen commit;
+nothing is published on push. Versions are computed in CI and written only into the artifacts — the
 manifests in the repository keep the base version, so do not bump them by hand. See
 [docs/specs/release-automation.md](docs/specs/release-automation.md).
 
@@ -49,10 +48,10 @@ manifests in the repository keep the base version, so do not bump them by hand. 
 ```
 includes/vs-code/   the VS Code extension (its own package.json, manifest, tests, samples)
 includes/obsidian/  the Obsidian plugin (manifest.json, src/, tests/, dist/ build output)
-scripts/release/    the release trains: version maths, artifacts, GitHub publication
+scripts/release/    the release tooling: version maths, artifacts, GitHub publication
 docs/               RFCs, including docs/rfc/obsidian-plugin.md
 .github/workflows/  check.yml (pull requests, every branch),
-                    release-vscode.yml and release-obsidian.yml (main)
+                    release-vscode.yml, release-obsidian.yml, release-both.yml (manual)
 ```
 
 The Obsidian plugin reuses the parser, executors and response formatter from `includes/vs-code/src/`;

@@ -36,7 +36,8 @@ code --install-extension http-md-vscode-X.Y.Z.vsix
 ```
 
 The release title starts with `http-md VS Code` and names the version; it carries this file only.
-The Obsidian plugin is released separately, so it may have a different version.
+Releases are started by hand for one commit, and the Obsidian plugin is released separately, so the
+two versions may differ.
 
 From a checkout (both hosts share one npm workspace):
 

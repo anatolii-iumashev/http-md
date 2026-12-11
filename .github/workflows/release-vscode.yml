@@ -1,22 +1,14 @@
 name: release vscode
 
-# Releases of the VS Code extension only: one GitHub Release per commit that
-# changes the extension or the shared core it is built from, tagged
-# `vscode-vX.Y.Z` with the extension's own version. The Obsidian plugin has its
-# own train in release-obsidian.yml.
-#
-# A push releases every pending commit, oldest first; the very first push of a
-# repository without releases publishes its own HEAD as 0.1.0. A manual run
-# (workflow_dispatch) releases only the chosen commit, even when it changes
-# nothing of this host, which is how a failed run is retried.
+# Manual release of the VS Code extension for one commit. Nothing is published
+# automatically: pick this action, optionally name a commit, and one GitHub
+# Release tagged `vscode-vX.Y.Z` with the VSIX appears. The Obsidian plugin has
+# its own action; `release both` releases the two one after another.
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
     inputs:
       sha:
-        description: Commit to release (defaults to the branch head)
+        description: Commit to release (defaults to the commit the action runs on)
         required: false
         type: string
 
@@ -24,23 +16,24 @@ permissions:
   contents: read
 
 # Never cancel a running release: a half-finished publication would have to be
-# recovered by hand. Serialising push and manual runs keeps versions sequential.
+# recovered by hand. One run per host at a time keeps versions sequential.
 concurrency:
   group: release-vscode
   cancel-in-progress: false
 
 jobs:
   release:
-    name: release pending VS Code commits
+    name: release VS Code for one commit
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     permissions:
       contents: write
     steps:
-      - name: Check out the whole history
+      - name: Check out the commit to release
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ inputs.sha || github.sha }}
 
       - name: Set up Node.js 22
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -48,9 +41,8 @@ jobs:
           node-version: 22
           cache: npm
 
-      # Every release is built in a detached checkout of its own commit, so the
-      # tools are copied out of the working tree first: they must not change
-      # while an older commit is checked out.
+      # The release is built in a detached checkout of its commit, so the tools
+      # are copied out of the working tree first.
       - name: Stage the release tools
         run: |
           mkdir -p "$RUNNER_TEMP/release-tools"
@@ -59,7 +51,4 @@ jobs:
       - name: Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MODE: ${{ github.event_name == 'workflow_dispatch' && 'manual' || 'push' }}
-          TARGET_SHA: ${{ inputs.sha || github.sha }}
-        run: |
-          node "$RUNNER_TEMP/release-tools/run.mjs" --host vscode --mode "$MODE" --sha "$TARGET_SHA"
+        run: node "$RUNNER_TEMP/release-tools/run.mjs" --host vscode

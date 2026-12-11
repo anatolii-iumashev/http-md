@@ -13,7 +13,6 @@ import {
   maxVersion,
   nextVersion,
   parseVersion,
-  releaseVersionOfAnyTag,
   releaseVersionOfTag,
   tagOfVersion,
   versionOfHostTag,
@@ -60,9 +59,6 @@ test('a host reads its own tags and the legacy shared ones', () => {
     'a release of the old unified train covers both hosts',
   );
   assert.equal(releaseVersionOfTag('vscode', 'nightly'), null);
-  assert.deepEqual(releaseVersionOfAnyTag('obsidian-v0.2.0'), { major: 0, minor: 2, patch: 0 });
-  assert.deepEqual(releaseVersionOfAnyTag('v0.1.2'), { major: 0, minor: 1, patch: 2 });
-  assert.equal(releaseVersionOfAnyTag('nightly'), null);
   assert.equal(assertHost('vscode'), 'vscode');
   assert.throws(() => assertHost('firefox'), ReleaseError);
 });
