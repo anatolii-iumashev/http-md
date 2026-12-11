@@ -41,7 +41,9 @@ export function latestPublishedRelease(releases) {
 
 /**
  * The commits one run has to release: everything after the last published
- * release for a push, or just the chosen commit for a manual run.
+ * release for a push, or just the chosen commit for a manual run. A push to a
+ * repository without any release starts the train at the pushed HEAD, so the
+ * first version needs no manual run and the old history is not replayed.
  */
 export async function pendingCommits({ mode, manualSha, cwd, releases }) {
   if (mode === 'manual') {
@@ -49,17 +51,24 @@ export async function pendingCommits({ mode, manualSha, cwd, releases }) {
     return {
       base: latestPublishedRelease(releases),
       commits: [{ sha, subject: await commitSubject(cwd, sha) }],
+      bootstrap: false,
     };
   }
   const base = latestPublishedRelease(releases);
   if (!base) {
-    throw new ReleaseError(
-      'There is no published vX.Y.Z release yet. Run this workflow once with workflow_dispatch ' +
-        '(the first release is the chosen commit at version 0.1.0); pushes start releasing after that.',
-    );
+    const sha = await resolveCommit(cwd, 'HEAD');
+    return {
+      base: null,
+      commits: [{ sha, subject: await commitSubject(cwd, sha) }],
+      bootstrap: true,
+    };
   }
   const from = await resolveCommit(cwd, base.release.sha);
-  return { base, commits: await commitsBetween(cwd, from, 'HEAD') };
+  return {
+    base,
+    commits: await commitsBetween(cwd, from, 'HEAD'),
+    bootstrap: false,
+  };
 }
 
 async function main() {
@@ -75,7 +84,7 @@ async function main() {
   const releases = await client.listReleases();
   log(`Found ${tags.length} tag(s) and ${releases.length} release(s) on GitHub.`);
 
-  const { base, commits } = await pendingCommits({
+  const { base, commits, bootstrap } = await pendingCommits({
     mode: options.mode,
     manualSha: options.sha,
     cwd,
@@ -84,7 +93,9 @@ async function main() {
   log(
     base
       ? `Base release: ${base.release.tag} (${base.release.sha.slice(0, 7)}).`
-      : 'No published release yet: this run bootstraps the first version.',
+      : bootstrap
+        ? 'No release yet: publishing this commit as the first version (0.1.0).'
+        : 'No published release: releasing the chosen commit.',
   );
   if (commits.length === 0) {
     log('Nothing to release: every commit on the branch is already published.');

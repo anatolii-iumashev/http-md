@@ -98,8 +98,9 @@ Rules of thumb:
 
 `main` is a release train: [`.github/workflows/release.yml`](.github/workflows/release.yml)
 publishes every commit that is not out yet, oldest first. A push releases the backlog after the
-last `vX.Y.Z` tag; a manual `workflow_dispatch` releases only the chosen commit, which is how the
-first version is published and how a failed run is retried.
+last `vX.Y.Z` tag; the first push on a repository without releases publishes its own `HEAD` as
+`0.1.0`. A manual `workflow_dispatch` releases only the chosen commit — the recovery path after a
+failure.
 
 - **Do not bump versions by hand.** `includes/vs-code/package.json`,
   `includes/obsidian/package.json`, `includes/obsidian/manifest.json`, `versions.json` and the

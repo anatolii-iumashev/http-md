@@ -95,7 +95,7 @@ Obsidian упаковывается из свежего `includes/obsidian/dist/
 
 `release.yml` запускается по `push` только в `main` и через `workflow_dispatch` для первичного выпуска выбранного SHA или восстановления. Общий `concurrency`-ключ без отмены активного запуска сериализует push и ручные запуски. Репозиторий загружается с `fetch-depth: 0`; permissions минимальны: `contents: write` для release job, остальные права не выдаются. Используется встроенный `GITHUB_TOKEN`, без PAT и стороннего release action; официальные actions закрепляются за полными commit SHA.
 
-Первичный ручной запуск выпускает только выбранный HEAD как `0.1.0`, а не всю историческую очередь. После этого push обрабатывает все ещё не выпущенные коммиты от последнего релизного тега до текущего `main`, поэтому следующий запуск может закрыть backlog после сбоя. Для каждого SHA повторный запуск сначала ищет существующий draft/published release по `target_commitish`:
+Первый push в репозиторий без релизов публикует собственный `HEAD` как `0.1.0`, а не всю историческую очередь. Ручной запуск (`workflow_dispatch`) выпускает только выбранный SHA и служит путём восстановления. Оба пути используют один и тот же код, поэтому первичный выпуск не требует отдельного сценария. После этого push обрабатывает все ещё не выпущенные коммиты от последнего релизного тега до текущего `main`, поэтому следующий запуск может закрыть backlog после сбоя. Для каждого SHA повторный запуск сначала ищет существующий draft/published release по `target_commitish`:
 
 - полный published release с двумя проверенными assets пропускается;
 - незавершённый draft для того же SHA продолжается с сохранённой версией;
@@ -169,8 +169,9 @@ Release notes содержат стандартные GitHub-generated notes, с
 
 ### 3. Первый выпуск на GitHub
 
-- Actions → **release** → *Run workflow* (`workflow_dispatch`) на `main` без указания SHA.
-- Ожидаемо: тег `v0.1.0` на выбранном коммите, published release `http-md 0.1.0` с двумя assets ([release.yml](../../.github/workflows/release.yml)).
+- Push в `main` при отсутствии релизов сам публикует `v0.1.0` для своего `HEAD` — ручной запуск для первого выпуска не нужен ([run.mjs](../../scripts/release/run.mjs), `pendingCommits`).
+- `workflow_dispatch` (Actions → **release** → *Run workflow*) остаётся путём восстановления: он выпускает только выбранный SHA.
+- Ожидаемо: тег `v0.1.0` на этом коммите, published release `http-md 0.1.0` с двумя assets ([release.yml](../../.github/workflows/release.yml)).
 - Скачать VSIX и установить: `code --install-extension http-md-vscode-0.1.0.vsix`; открыть [includes/vs-code/samples/demo.md](../../includes/vs-code/samples/demo.md) и убедиться, что CodeLens «▶ Send» работает и запрос возвращает ответ.
 - Скачать ZIP и распаковать в `<vault>/.obsidian/plugins/`; убедиться, что `.obsidian/plugins/http-md/manifest.json` существует, включить плагин и отправить запрос из Reading view и командой у курсора.
 

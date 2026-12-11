@@ -51,8 +51,9 @@ Source: [scripts/release/semver.mjs](../../scripts/release/semver.mjs),
 4. clean `dist/`, write the version, `npm ci`, `npm run check`, package both artifacts, verify
    their structure, publish.
 
-A run with no published release and a push fails with instructions to run the workflow manually
-once: the bootstrap is `workflow_dispatch` at `0.1.0`, not a replay of the whole history.
+A run on a repository without any published release publishes its own `HEAD` as `0.1.0` — the
+first push needs no manual step, and the old history is not replayed. `workflow_dispatch` releases
+one chosen commit, which is the recovery path after a failure.
 
 For each commit the plan says one of:
 

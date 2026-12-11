@@ -88,23 +88,32 @@ test('latestPublishedRelease ignores drafts and non-release tags', () => {
   assert.equal(latestPublishedRelease([]), null);
 });
 
-test('a push without any published release asks for the manual bootstrap', async (t) => {
-  const { root } = await repository(t);
-  await assert.rejects(
-    () => pendingCommits({ mode: 'push', cwd: root, releases: [] }),
-    /workflow_dispatch/,
+test('a push without any published release publishes HEAD, not the whole history', async (t) => {
+  const { root, commits } = await repository(t);
+  const { base, commits: pending, bootstrap } = await pendingCommits({
+    mode: 'push',
+    cwd: root,
+    releases: [],
+  });
+  assert.equal(base, null);
+  assert.equal(bootstrap, true);
+  assert.deepEqual(
+    pending.map((commit) => commit.sha),
+    [commits[2]],
+    'the first push bootstraps one release for HEAD',
   );
 });
 
 test('a manual run plans the chosen commit only', async (t) => {
   const { root, commits } = await repository(t);
-  const { commits: pending, base } = await pendingCommits({
+  const { commits: pending, base, bootstrap } = await pendingCommits({
     mode: 'manual',
     manualSha: commits[1],
     cwd: root,
     releases: [{ tag: 'v0.1.0', sha: commits[0], draft: false }],
   });
   assert.equal(base.release.tag, 'v0.1.0');
+  assert.equal(bootstrap, false);
   assert.deepEqual(pending, [{ sha: commits[1], subject: 'second commit [minor]' }]);
 });
 

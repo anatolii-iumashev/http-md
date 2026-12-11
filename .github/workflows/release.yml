@@ -1,8 +1,9 @@
 name: release
 
 # One release per commit on main. A push releases every commit that is not out
-# yet, oldest first; a manual run releases only the chosen commit, which is how
-# the first version is published and how a failed run is retried.
+# yet, oldest first, and the very first push releases its own HEAD as 0.1.0. A
+# manual run (workflow_dispatch) releases only the chosen commit, which is how a
+# failed run is retried.
 on:
   push:
     branches:
