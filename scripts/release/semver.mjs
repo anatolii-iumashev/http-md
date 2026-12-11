@@ -1,10 +1,12 @@
 // Pure SemVer and commit-marker logic for the release train.
 //
-// The release train keeps one version for both hosts: every commit on `main`
-// gets the next version after the highest existing `vX.Y.Z` tag. The commit
-// subject selects the bump: nothing is a patch, `[minor]` and `[major]` raise
-// the matching component. Nothing in this file touches the file system, git or
-// the network, so it is unit-tested directly.
+// Each host has its own train and its own version: a release of one host gets
+// the next version after the highest tag of that host, and the commit subject
+// selects the bump (nothing is a patch, `[minor]` and `[major]` raise the
+// matching component). Nothing in this file touches the file system, git or the
+// network, so it is unit-tested directly.
+
+import { HOSTS, isHost } from './hosts.mjs';
 
 const VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const RELEASE_TAG_PATTERN = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -73,6 +75,56 @@ export function tagOfVersion(version) {
   const parsed = typeof version === 'string' ? parseVersion(version) : version;
   return `v${formatVersion(parsed)}`;
 }
+
+/** Throws for a host this train does not know. */
+export function assertHost(host) {
+  if (!isHost(host)) {
+    throw new ReleaseError(`Unknown host "${host}": expected one of vscode, obsidian.`);
+  }
+  return host;
+}
+
+/** The tag of one host's release: `('vscode', '1.2.3')` → `vscode-v1.2.3`. */
+export function hostTag(host, version) {
+  assertHost(host);
+  const parsed = typeof version === 'string' ? parseVersion(version) : version;
+  return `${host}-v${formatVersion(parsed)}`;
+}
+
+/** `vscode-v1.2.3` → `{ major: 1, minor: 2, patch: 3 }`; `null` for other tags. */
+export function versionOfHostTag(host, tag) {
+  assertHost(host);
+  const prefix = `${host}-v`;
+  if (typeof tag !== 'string' || !tag.startsWith(prefix)) {
+    return null;
+  }
+  const rest = tag.slice(prefix.length);
+  return isReleaseTag(`v${rest}`) ? parseVersion(rest) : null;
+}
+
+/**
+ * The version a tag carries for one host: its own `vscode-vX.Y.Z`, or a legacy
+ * shared `vX.Y.Z` from before the hosts were versioned apart. `null` when the
+ * tag belongs to another host.
+ */
+export function releaseVersionOfTag(host, tag) {
+  return versionOfHostTag(host, tag) ?? versionOfTag(tag);
+}
+
+/**
+ * The version any release tag carries, whichever host it belongs to:
+ * `vscode-v1.2.3`, `obsidian-v1.2.3` or a legacy shared `v1.2.3`.
+ */
+export function releaseVersionOfAnyTag(tag) {
+  for (const host of HOSTS) {
+    const version = versionOfHostTag(host, tag);
+    if (version) {
+      return version;
+    }
+  }
+  return versionOfTag(tag);
+}
+
 
 /** The highest version of a list, or `null` when the list holds none. */
 export function maxVersion(versions) {

@@ -7,10 +7,11 @@ import { test } from 'node:test';
 import {
   ARTIFACT_DIR,
   OBSIDIAN_PLUGIN_FILES,
-  artifactNames,
-  collectArtifacts,
+  artifactName,
+  collectArtifact,
+  expectedAssetNames,
   packObsidian,
-  verifyArtifacts,
+  verifyArtifact,
 } from '../artifacts.mjs';
 import { ReleaseError } from '../semver.mjs';
 import { readZip, writeZip } from '../zip.mjs';
@@ -38,46 +39,67 @@ function vsix(version, { extra = [] } = {}) {
   ]);
 }
 
-async function fixture(version = VERSION, { vsixEntries = [], obsidianFiles = {} } = {}) {
+async function fixture(version = VERSION, { vsixEntries = [], obsidianFiles = {}, obsidian = true } = {}) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'http-md-artifacts-'));
-  const obsidian = path.join(root, 'includes/obsidian/dist', `http-md-${version}`);
-  await mkdir(obsidian, { recursive: true });
-  const files = {
-    'main.js': 'module.exports = {};\n',
-    'manifest.json': obsidianManifest(version),
-    'versions.json': JSON.stringify({ [version]: '1.5.0' }, null, 2),
-    'styles.css': '.http-md {}\n',
-    ...obsidianFiles,
-  };
-  for (const [name, contents] of Object.entries(files)) {
-    await writeFile(path.join(obsidian, name), contents);
+  if (obsidian) {
+    const buildDir = path.join(root, 'includes/obsidian/dist', `http-md-${version}`);
+    await mkdir(buildDir, { recursive: true });
+    const files = {
+      'main.js': 'module.exports = {};\n',
+      'manifest.json': obsidianManifest(version),
+      'versions.json': JSON.stringify({ [version]: '1.5.0' }, null, 2),
+      'styles.css': '.http-md {}\n',
+      ...obsidianFiles,
+    };
+    for (const [name, contents] of Object.entries(files)) {
+      await writeFile(path.join(buildDir, name), contents);
+    }
   }
   const vsixDir = path.join(root, 'includes/vs-code/dist');
   await mkdir(vsixDir, { recursive: true });
   const vsixPath = path.join(vsixDir, `http-md-${version}.vsix`);
   await writeFile(vsixPath, vsix(version, { extra: vsixEntries }));
-  return { root, vsixPath, obsidian };
+  return { root, vsixPath };
 }
 
-test('collects both artifacts and verifies their structure', async (t) => {
+test('each host has its own artifact and single-asset release', () => {
+  assert.equal(artifactName('vscode', VERSION), `http-md-vscode-${VERSION}.vsix`);
+  assert.equal(artifactName('obsidian', VERSION), `http-md-obsidian-${VERSION}.zip`);
+  assert.deepEqual(expectedAssetNames('vscode', VERSION), [`http-md-vscode-${VERSION}.vsix`]);
+  assert.deepEqual(expectedAssetNames('obsidian', VERSION), [`http-md-obsidian-${VERSION}.zip`]);
+  assert.throws(() => artifactName('firefox', VERSION), ReleaseError);
+});
+
+test('collects and verifies the VS Code artifact without an Obsidian build', async (t) => {
+  const { root } = await fixture(VERSION, { obsidian: false });
+  t.after(() => rm(root, { recursive: true, force: true }));
+
+  const file = await collectArtifact({ root, host: 'vscode', version: VERSION });
+  assert.equal(path.basename(file), artifactName('vscode', VERSION));
+
+  const report = await verifyArtifact({ root, host: 'vscode', version: VERSION });
+  assert.equal(report.host, 'vscode');
+  assert.equal(report.version, VERSION);
+  assert.ok(report.size > 0);
+});
+
+test('collects and verifies the Obsidian ZIP, which unpacks into http-md/', async (t) => {
   const { root } = await fixture();
   t.after(() => rm(root, { recursive: true, force: true }));
 
-  const artifacts = await collectArtifacts({ root, version: VERSION });
-  assert.equal(path.basename(artifacts.vsix), artifactNames(VERSION).vsix);
-  assert.equal(path.basename(artifacts.zip), artifactNames(VERSION).zip);
+  const file = await collectArtifact({ root, host: 'obsidian', version: VERSION });
+  assert.equal(path.basename(file), artifactName('obsidian', VERSION));
 
-  const entries = readZip(await readFile(artifacts.zip)).map((entry) => entry.name).sort();
+  const entries = readZip(await readFile(file)).map((entry) => entry.name).sort();
   assert.deepEqual(
     entries,
     OBSIDIAN_PLUGIN_FILES.map((name) => `http-md/${name}`).sort(),
-    'the ZIP unpacks into a single http-md/ folder',
   );
 
-  const report = await verifyArtifacts({ root, version: VERSION });
-  assert.ok(report.vsix.size > 0);
-  assert.ok(report.zip.size > 0);
-  assert.equal(report.zip.version, VERSION);
+  const report = await verifyArtifact({ root, host: 'obsidian', version: VERSION });
+  assert.equal(report.host, 'obsidian');
+  assert.equal(report.version, VERSION);
+  assert.ok(report.size > 0);
 });
 
 test('ships only the four install files, never a source map or data.json', async (t) => {
@@ -95,7 +117,7 @@ test('ships only the four install files, never a source map or data.json', async
   );
 });
 
-test('refuses a build folder without a required file', async (t) => {
+test('refuses an Obsidian build folder without a required file', async (t) => {
   const { root } = await fixture();
   t.after(() => rm(root, { recursive: true, force: true }));
 
@@ -107,7 +129,7 @@ test('refuses a build folder without a required file', async (t) => {
   );
 });
 
-test('refuses a build folder without the expected version', async (t) => {
+test('refuses an Obsidian build folder without the expected version', async (t) => {
   const { root } = await fixture('9.9.9');
   t.after(() => rm(root, { recursive: true, force: true }));
 
@@ -133,7 +155,11 @@ test('refuses a VSIX without the built bundle', async (t) => {
     ]),
   );
 
-  await assert.rejects(() => collectArtifacts({ root, version: VERSION }).then(() => verifyArtifacts({ root, version: VERSION })), /extension\.js/);
+  await collectArtifact({ root, host: 'vscode', version: VERSION });
+  await assert.rejects(
+    () => verifyArtifact({ root, host: 'vscode', version: VERSION }),
+    /extension\.js/,
+  );
 });
 
 test('refuses a VSIX that ships sources or source maps', async (t) => {
@@ -144,9 +170,9 @@ test('refuses a VSIX that ships sources or source maps', async (t) => {
   ]) {
     const { root } = await fixture(VERSION, { vsixEntries: [entry] });
     t.after(() => rm(root, { recursive: true, force: true }));
-    await collectArtifacts({ root, version: VERSION });
+    await collectArtifact({ root, host: 'vscode', version: VERSION });
     await assert.rejects(
-      () => verifyArtifacts({ root, version: VERSION }),
+      () => verifyArtifact({ root, host: 'vscode', version: VERSION }),
       ReleaseError,
       `${entry.name} must be rejected`,
     );
@@ -159,7 +185,10 @@ test('refuses a VSIX whose manifest version differs from the release', async (t)
 
   const vsixPath = path.join(root, 'includes/vs-code/dist', `http-md-${VERSION}.vsix`);
   await writeFile(vsixPath, vsix('0.0.1'));
-  await collectArtifacts({ root, version: VERSION });
+  await collectArtifact({ root, host: 'vscode', version: VERSION });
 
-  await assert.rejects(() => verifyArtifacts({ root, version: VERSION }), /declares version 0\.0\.1/);
+  await assert.rejects(
+    () => verifyArtifact({ root, host: 'vscode', version: VERSION }),
+    /declares version 0\.0\.1/,
+  );
 });

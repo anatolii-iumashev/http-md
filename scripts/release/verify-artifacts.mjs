@@ -1,29 +1,33 @@
-// CLI: read both release artifacts back and check their structure.
+// CLI: read one host's release artifact back and check its structure.
 //
-// Usage: node scripts/release/verify-artifacts.mjs <X.Y.Z> [--root <dir>] [--dir <artifact dir>]
+// Usage: node scripts/release/verify-artifacts.mjs <vscode|obsidian> <X.Y.Z> [--root <dir>] [--dir <artifact dir>]
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ARTIFACT_DIR, verifyArtifacts } from './artifacts.mjs';
+import { ARTIFACT_DIR, verifyArtifact } from './artifacts.mjs';
+import { HOSTS, isHost } from './hosts.mjs';
 import { ReleaseError, formatVersion, parseVersion } from './semver.mjs';
 
 const isCli = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
 
 if (isCli) {
-  const { version, root, dir } = parseArguments(process.argv.slice(2));
-  if (!version) {
-    console.error('Usage: node scripts/release/verify-artifacts.mjs <X.Y.Z> [--root <dir>] [--dir <dir>]');
+  const { host, version, root, dir } = parseArguments(process.argv.slice(2));
+  if (!host || !version) {
+    console.error(
+      `Usage: node scripts/release/verify-artifacts.mjs <${HOSTS.join('|')}> <X.Y.Z> [--root <dir>] [--dir <dir>]`,
+    );
+    process.exit(2);
+  }
+  if (!isHost(host)) {
+    console.error(`Unknown host "${host}": expected one of ${HOSTS.join(', ')}.`);
     process.exit(2);
   }
   try {
     const text = formatVersion(parseVersion(version));
-    const report = await verifyArtifacts({ root: path.resolve(root), version: text, dir });
+    const report = await verifyArtifact({ root: path.resolve(root), host, version: text, dir });
     console.log(
-      `VSIX ok: ${report.vsix.entries} entries, ${report.vsix.size} bytes, version ${report.vsix.version}.`,
-    );
-    console.log(
-      `ZIP ok: ${report.zip.entries} entries, ${report.zip.size} bytes, version ${report.zip.version}.`,
+      `${host} ok: ${report.entries} entries, ${report.size} bytes, version ${report.version}.`,
     );
   } catch (error) {
     console.error(error instanceof ReleaseError ? error.message : error);
@@ -32,6 +36,7 @@ if (isCli) {
 }
 
 function parseArguments(argv) {
+  let host = null;
   let version = null;
   let root = process.cwd();
   let dir = ARTIFACT_DIR;
@@ -42,9 +47,11 @@ function parseArguments(argv) {
     } else if (argv[index] === '--dir') {
       dir = argv[index + 1] ?? ARTIFACT_DIR;
       index += 1;
+    } else if (!host) {
+      host = argv[index];
     } else if (!version) {
       version = argv[index];
     }
   }
-  return { version, root, dir };
+  return { host, version, root, dir };
 }

@@ -19,6 +19,7 @@
     "release:plan": "node scripts/release/run.mjs",
     "release:prepare": "node scripts/release/prepare-release.mjs",
     "release:collect": "node scripts/release/collect.mjs",
+    "release:package": "node scripts/release/package.mjs",
     "release:pack-obsidian": "node scripts/release/pack-obsidian.mjs",
     "release:verify": "node scripts/release/verify-artifacts.mjs",
     "package": "npm run package -w includes/vs-code",

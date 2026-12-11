@@ -20,7 +20,7 @@ Sources: [package.json](../../package.json), [Makefile](../../Makefile),
 ```
 includes/vs-code   VS Code extension: src/, tests/, syntaxes/, samples/, scripts/
 includes/obsidian  Obsidian plugin: src/, tests/, scripts/, manifest.json, styles.css
-scripts/release    release train: version maths, version writer, ZIP, artifacts, GitHub API
+scripts/release    release trains: version maths, version writer, ZIP, artifacts, GitHub API
 docs/              RFCs (decision history) and specs (current behavior)
 ```
 
@@ -42,10 +42,11 @@ plus Node built-ins (Obsidian) are external. `dist/` is git-ignored in both pack
 | `npm run typecheck:vscode` / `:obsidian` | `tsc --noEmit` |
 | `npm run test:vscode` / `:obsidian` | Build tests, then `node --test dist/tests/*.test.js` |
 | `npm run package` / `package:vscode` | Build `includes/vs-code/dist/http-md-<version>.vsix` |
-| `npm run release:prepare -- X.Y.Z` | Write a version into the version files (temporary, CI use) |
-| `npm run release:collect -- X.Y.Z` | Move the VSIX and build the Obsidian ZIP into `build/release/` |
-| `npm run release:verify -- X.Y.Z` | Read both artifacts back and check their structure |
-| `npm run release:plan -- --mode push` | The whole train; run by the release workflow |
+| `npm run release:prepare -- <host> X.Y.Z` | Write one host's version into the version files (temporary, CI use) |
+| `npm run release:package -- <host> X.Y.Z` | Build, move and verify one host's artifact into `build/release/` |
+| `npm run release:collect -- <host> X.Y.Z` | Move the built VSIX or build the Obsidian ZIP into `build/release/` |
+| `npm run release:verify -- <host> X.Y.Z` | Read one host's artifact back and check its structure |
+| `npm run release:plan -- --host <host> --mode push` | One host's train; run by its release workflow |
 
 Make targets wrap the same work:
 
@@ -53,7 +54,7 @@ Make targets wrap the same work:
 | :--- | :--- |
 | `make build` | Both packages |
 | `make build-vscode` / `build-obsidian` | One package |
-| `make release-local VERSION=x.y.z` | Prepare, `npm ci`, `npm run check`, both artifacts in `build/release/` |
+| `make release-local HOST=vscode VERSION=x.y.z` | Prepare, `npm ci`, `npm run check`, that host's artifact in `build/release/` (no `HOST` builds both) |
 | `make install-vscode` | Package and install the newest VSIX with the `code` CLI |
 | `make install-obsidian VAULT=/path` | Build and copy the plugin into `<vault>/.obsidian/plugins/http-md` |
 | `make install` | VS Code always; Obsidian too when `VAULT` is set |
@@ -88,21 +89,22 @@ A change to `includes/vs-code/src/parser`, `src/execute` or `src/render` affects
 keep both suites green. The Obsidian discovery and variable adapters mirror
 `src/requests.ts` and `src/variables.ts`; change them together.
 
-### Release train — 56 tests
+### Release trains — 80 tests
 
 Plain `node:test` on `.mjs` modules, no build step, no network: git, the GitHub API and the
-command runner are faked at their seams.
+command runner are faked at their seams. Each host has its own train, so most fixtures name one.
 
 | File | Tests | Covers |
 | :--- | :--- | :--- |
-| [scripts/release/tests/semver.test.mjs](../../scripts/release/tests/semver.test.mjs) | 6 | Strict `X.Y.Z` parsing, tag helpers, ordering, `[minor]`/`[major]`, patch by default |
-| [scripts/release/tests/plan.test.mjs](../../scripts/release/tests/plan.test.mjs) | 9 | Bootstrap `0.1.0`, one batch bumping in order, skip a published commit, resume a draft, conflicts, both markers |
-| [scripts/release/tests/prepare-release.test.mjs](../../scripts/release/tests/prepare-release.test.mjs) | 8 | All five version files, byte-stable rewrite, `minAppVersion` history, idempotency, inconsistency refusals |
+| [scripts/release/tests/semver.test.mjs](../../scripts/release/tests/semver.test.mjs) | 8 | Strict `X.Y.Z` parsing, shared and per-host tag helpers, legacy tags, ordering, `[minor]`/`[major]`, patch by default |
+| [scripts/release/tests/hosts.test.mjs](../../scripts/release/tests/hosts.test.mjs) | 6 | Which paths feed which host: shared core, root manifests, docs and workflows |
+| [scripts/release/tests/plan.test.mjs](../../scripts/release/tests/plan.test.mjs) | 15 | Bootstrap `0.1.0` per host, independent numbering, ignored commits, batch bumps in order, skip a published commit, resume a draft, conflicts, both markers |
+| [scripts/release/tests/prepare-release.test.mjs](../../scripts/release/tests/prepare-release.test.mjs) | 10 | One host's version files only, byte-stable rewrite, `minAppVersion` history, idempotency, inconsistency refusals |
 | [scripts/release/tests/zip.test.mjs](../../scripts/release/tests/zip.test.mjs) | 5 | CRC-32, store/deflate round trip, determinism, corrupted input |
-| [scripts/release/tests/artifacts.test.mjs](../../scripts/release/tests/artifacts.test.mjs) | 7 | VSIX and ZIP naming/structure, version checks, source maps and sources excluded |
+| [scripts/release/tests/artifacts.test.mjs](../../scripts/release/tests/artifacts.test.mjs) | 9 | One asset per host: VSIX and ZIP naming/structure, version checks, source maps and sources excluded |
 | [scripts/release/tests/github.test.mjs](../../scripts/release/tests/github.test.mjs) | 8 | REST client: headers, pagination, draft body, binary upload, notes, error mapping |
-| [scripts/release/tests/publish.test.mjs](../../scripts/release/tests/publish.test.mjs) | 6 | Draft → upload → verify → publish, skip/resume, published releases never rewritten, notes |
-| [scripts/release/tests/git.test.mjs](../../scripts/release/tests/git.test.mjs) | 7 | Tags (peeled), commit ranges, checkout, pending commits, bootstrap refusal |
+| [scripts/release/tests/publish.test.mjs](../../scripts/release/tests/publish.test.mjs) | 8 | Draft → upload → verify → publish per host, two releases on one commit, skip/resume, published releases never rewritten, notes |
+| [scripts/release/tests/git.test.mjs](../../scripts/release/tests/git.test.mjs) | 11 | Tags (peeled), commit ranges with changed paths, root and merge commits, checkout, pending commits per host, bootstrap and manual overrides |
 
 ## 4. Manual verification — VS Code
 

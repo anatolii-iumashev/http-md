@@ -1,12 +1,12 @@
 name: check
 
-# Pull requests and every branch other than main: the same gate a release runs,
-# with no permission to publish anything.
+# Pull requests and every branch, main included: the same gate a release runs,
+# with no permission to publish anything. Main is checked here as well because a
+# release train only builds the commits that touch its host, so a documentation
+# or tooling commit would otherwise reach main untested by CI.
 on:
   pull_request:
   push:
-    branches-ignore:
-      - main
 
 permissions:
   contents: read

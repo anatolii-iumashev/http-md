@@ -1,5 +1,7 @@
 # http-md — build and install both plugins
 CODE ?= code
+# Which hosts `release-local` prepares: vscode, obsidian or both.
+HOST ?= both
 
 VSCODE_DIR := includes/vs-code
 OBSIDIAN_DIR := includes/obsidian
@@ -18,8 +20,8 @@ help:
 	@echo "make build-vscode      — bundle the VS Code extension → $(VSCODE_DIR)/dist/extension.js"
 	@echo "make build-obsidian    — build the Obsidian plugin → $(OBSIDIAN_DIR)/dist/http-md-<version>/"
 	@echo ""
-	@echo "make release-local VERSION=x.y.z — reproduce a release locally → build/release/"
-	@echo "  writes the version into the manifests temporarily; revert afterwards"
+	@echo "make release-local HOST=vscode|obsidian|both VERSION=x.y.z — reproduce a release locally → build/release/"
+	@echo "  HOST defaults to both; writes the version into that host's manifests temporarily"
 	@echo ""
 	@echo "make install           — install VS Code via the code CLI; Obsidian too when VAULT is set"
 	@echo "make install-vscode    — package and install the newest .vsix with code --install-extension"
@@ -41,18 +43,18 @@ package-vscode:
 
 release-local:
 	@if [ -z "$(VERSION)" ]; then \
-		echo "Set VERSION=x.y.z: make release-local VERSION=0.1.1"; exit 1; \
-	fi; \
-	node scripts/release/prepare-release.mjs "$(VERSION)" && \
-	npm ci && \
-	npm run check && \
-	npm run package:vscode && \
-	npm run build:obsidian && \
-	node scripts/release/collect.mjs "$(VERSION)" && \
-	node scripts/release/verify-artifacts.mjs "$(VERSION)" && \
-	echo "" && \
-	echo "Artifacts in build/release/. Revert the temporary version bump with:" && \
-	echo "  git checkout -- includes/vs-code/package.json includes/obsidian package-lock.json"
+		echo "Set VERSION=x.y.z: make release-local VERSION=0.1.3 [HOST=vscode|obsidian|both]"; exit 1; \
+	fi
+	@set -e; \
+	hosts="$(HOST)"; \
+	if [ "$$hosts" = "both" ] || [ -z "$$hosts" ]; then hosts="vscode obsidian"; fi; \
+	for host in $$hosts; do node scripts/release/prepare-release.mjs "$$host" "$(VERSION)"; done; \
+	npm ci; \
+	npm run check; \
+	for host in $$hosts; do node scripts/release/package.mjs "$$host" "$(VERSION)"; done; \
+	echo ""; \
+	echo "Artifacts in build/release/. Revert the temporary version bump with:"; \
+	echo "  git checkout -- package-lock.json includes/vs-code/package.json includes/obsidian/{package.json,manifest.json,versions.json}"
 
 install:
 	@$(MAKE) --no-print-directory install-vscode

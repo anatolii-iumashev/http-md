@@ -4,19 +4,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { artifactNames } from '../artifacts.mjs';
+import { artifactName } from '../artifacts.mjs';
 import { composeNotes, publishCommit } from '../publish.mjs';
 import { ReleaseError } from '../semver.mjs';
 
 const SHA = '1'.repeat(40);
 const VERSION = '0.1.1';
-const NAMES = artifactNames(VERSION);
 
-async function artifactDir(t) {
+async function artifactDir(t, host) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'http-md-publish-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  await writeFile(path.join(dir, NAMES.vsix), 'vsix-bytes');
-  await writeFile(path.join(dir, NAMES.zip), 'zip-bytes');
+  const name = artifactName(host, VERSION);
+  await writeFile(path.join(dir, name), `${host}-bytes`);
   return dir;
 }
 
@@ -34,8 +33,8 @@ function fakeClient({ releases = [] } = {}) {
     async getRelease(id) {
       return structuredClone(find(id));
     },
-    async generateNotes() {
-      state.calls.push('generateNotes');
+    async generateNotes({ tag }) {
+      state.calls.push(`generateNotes ${tag}`);
       return '## What changed\n\n- something';
     },
     async createDraft({ tag, sha, name, body }) {
@@ -71,112 +70,170 @@ function fakeClient({ releases = [] } = {}) {
   };
 }
 
-test('creates a draft, uploads both assets, then publishes', async (t) => {
-  const dir = await artifactDir(t);
+test('a VS Code release creates a draft, uploads the VSIX and publishes its own tag', async (t) => {
+  const dir = await artifactDir(t, 'vscode');
   const client = fakeClient();
 
   const result = await publishCommit({
     client,
+    host: 'vscode',
     sha: SHA,
     version: VERSION,
     dir,
-    previousTag: 'v0.1.0',
+    previousTag: 'vscode-v0.1.0',
     log: () => {},
   });
 
   assert.equal(result.status, 'published');
   assert.deepEqual(client.state.calls, [
-    'generateNotes',
-    'createDraft v0.1.1',
-    `upload ${NAMES.vsix}`,
-    `upload ${NAMES.zip}`,
+    `generateNotes vscode-v${VERSION}`,
+    `createDraft vscode-v${VERSION}`,
+    `upload http-md-vscode-${VERSION}.vsix`,
     'publish 100',
   ]);
   const release = client.state.releases[0];
   assert.equal(release.draft, false);
-  assert.equal(release.tag, 'v0.1.1');
+  assert.equal(release.tag, `vscode-v${VERSION}`);
   assert.equal(release.sha, SHA);
-  assert.equal(release.name, 'http-md 0.1.1');
-  assert.match(release.body, /Source commit:/);
-  assert.match(release.body, /code --install-extension http-md-vscode-0\.1\.1\.vsix/);
+  assert.equal(release.name, `http-md VS Code ${VERSION}`);
+  assert.match(release.body, new RegExp(`http-md-vscode-${VERSION.replace(/\./g, '\\.')}\\.vsix`));
+  assert.match(release.body, new RegExp(`VS Code — version ${VERSION.replace(/\./g, '\\.')}`));
+  assert.doesNotMatch(release.body, /\.zip/, 'the other host is not part of this release');
 });
 
-test('skips a complete published release without touching it', async (t) => {
-  const dir = await artifactDir(t);
+test('an Obsidian release uploads the ZIP under its own number', async (t) => {
+  const dir = await artifactDir(t, 'obsidian');
+  const client = fakeClient();
+
+  const result = await publishCommit({
+    client,
+    host: 'obsidian',
+    sha: SHA,
+    version: VERSION,
+    dir,
+    previousTag: null,
+    log: () => {},
+  });
+
+  assert.equal(result.status, 'published');
+  assert.deepEqual(client.state.calls, [
+    `generateNotes obsidian-v${VERSION}`,
+    `createDraft obsidian-v${VERSION}`,
+    `upload http-md-obsidian-${VERSION}.zip`,
+    'publish 100',
+  ]);
+  const release = client.state.releases[0];
+  assert.equal(release.tag, `obsidian-v${VERSION}`);
+  assert.equal(release.name, `http-md Obsidian ${VERSION}`);
+  assert.match(release.body, /\.obsidian\/plugins\//);
+  assert.doesNotMatch(release.body, /\.vsix/);
+});
+
+test('skips a complete published release of the host without touching it', async (t) => {
+  const dir = await artifactDir(t, 'vscode');
   const client = fakeClient({
     releases: [
       {
         id: 1,
-        tag: 'v0.1.1',
+        tag: `vscode-v${VERSION}`,
         sha: SHA,
         draft: false,
-        assets: [
-          { id: 2, name: NAMES.vsix, size: 10 },
-          { id: 3, name: NAMES.zip, size: 10 },
-        ],
-        htmlUrl: 'https://example.test/v0.1.1',
+        assets: [{ id: 2, name: artifactName('vscode', VERSION), size: 10 }],
+        htmlUrl: 'https://example.test/vscode',
       },
     ],
   });
 
-  const result = await publishCommit({ client, sha: SHA, version: VERSION, dir, log: () => {} });
+  const result = await publishCommit({
+    client,
+    host: 'vscode',
+    sha: SHA,
+    version: VERSION,
+    dir,
+    log: () => {},
+  });
   assert.equal(result.status, 'skipped');
   assert.deepEqual(client.state.calls, []);
 });
 
-test('resumes an unfinished draft and replaces a partial asset', async (t) => {
-  const dir = await artifactDir(t);
+test('the other host release on the same commit is a separate release', async (t) => {
+  const dir = await artifactDir(t, 'obsidian');
   const client = fakeClient({
     releases: [
       {
-        id: 7,
-        tag: 'v0.1.1',
+        id: 1,
+        tag: `vscode-v${VERSION}`,
         sha: SHA,
-        draft: true,
-        assets: [{ id: 9, name: NAMES.vsix, size: 0 }],
+        draft: false,
+        assets: [{ id: 2, name: artifactName('vscode', VERSION), size: 10 }],
+        htmlUrl: 'https://example.test/vscode',
       },
     ],
   });
 
-  const result = await publishCommit({ client, sha: SHA, version: VERSION, dir, log: () => {} });
+  const result = await publishCommit({
+    client,
+    host: 'obsidian',
+    sha: SHA,
+    version: VERSION,
+    dir,
+    log: () => {},
+  });
+  assert.equal(result.status, 'published');
+  assert.equal(result.tag, `obsidian-v${VERSION}`);
+});
+
+test('resumes an unfinished draft and replaces a partial asset', async (t) => {
+  const dir = await artifactDir(t, 'vscode');
+  const name = artifactName('vscode', VERSION);
+  const client = fakeClient({
+    releases: [{ id: 7, tag: `vscode-v${VERSION}`, sha: SHA, draft: true, assets: [{ id: 9, name, size: 0 }] }],
+  });
+
+  const result = await publishCommit({
+    client,
+    host: 'vscode',
+    sha: SHA,
+    version: VERSION,
+    dir,
+    log: () => {},
+  });
   assert.equal(result.status, 'published');
   assert.deepEqual(client.state.calls, [
-    `deleteAsset 9`,
-    `upload ${NAMES.vsix}`,
-    `upload ${NAMES.zip}`,
+    'deleteAsset 9',
+    `upload ${name}`,
     'publish 7',
   ]);
 });
 
-test('refuses to touch a published release that lost an asset', async (t) => {
-  const dir = await artifactDir(t);
+test('refuses to touch a published release that lost its asset', async (t) => {
+  const dir = await artifactDir(t, 'vscode');
   const client = fakeClient({
-    releases: [
-      { id: 1, tag: 'v0.1.1', sha: SHA, draft: false, assets: [{ id: 2, name: NAMES.vsix, size: 10 }] },
-    ],
+    releases: [{ id: 1, tag: `vscode-v${VERSION}`, sha: SHA, draft: false, assets: [] }],
   });
 
   await assert.rejects(
-    () => publishCommit({ client, sha: SHA, version: VERSION, dir, log: () => {} }),
+    () => publishCommit({ client, host: 'vscode', sha: SHA, version: VERSION, dir, log: () => {} }),
     /never rewritten/,
   );
   assert.deepEqual(client.state.calls, []);
 });
 
 test('refuses a draft that disagrees with the plan', async (t) => {
-  const dir = await artifactDir(t);
+  const dir = await artifactDir(t, 'vscode');
   const client = fakeClient({
-    releases: [{ id: 1, tag: 'v0.1.9', sha: SHA, draft: true, assets: [] }],
+    releases: [{ id: 1, tag: 'vscode-v0.1.9', sha: SHA, draft: true, assets: [] }],
   });
 
   await assert.rejects(
-    () => publishCommit({ client, sha: SHA, version: VERSION, dir, log: () => {} }),
+    () => publishCommit({ client, host: 'vscode', sha: SHA, version: VERSION, dir, log: () => {} }),
     ReleaseError,
   );
 });
 
-test('composeNotes always carries the commit, both install paths and the version', () => {
+test('composeNotes always carries the commit, the artifact version and one install path', () => {
   const withNotes = composeNotes({
+    host: 'vscode',
     generated: '## What changed\n\n- a fix',
     owner: 'owner',
     repo: 'repo',
@@ -185,10 +242,18 @@ test('composeNotes always carries the commit, both install paths and the version
   });
   assert.match(withNotes, /## What changed/);
   assert.match(withNotes, new RegExp(`https://github.com/owner/repo/commit/${SHA}`));
-  assert.match(withNotes, /http-md-vscode-0\.1\.1\.vsix/);
-  assert.match(withNotes, /http-md-obsidian-0\.1\.1\.zip/);
-  assert.match(withNotes, /\.obsidian\/plugins\//);
+  assert.match(withNotes, new RegExp(`http-md-vscode-${VERSION.replace(/\./g, '\\.')}\\.vsix`));
+  assert.match(withNotes, new RegExp(`code --install-extension http-md-vscode-${VERSION.replace(/\./g, '\\.')}\\.vsix`));
+  assert.match(withNotes, new RegExp(`Asset: \\\`http-md-vscode-${VERSION.replace(/\./g, '\\.')}\\.vsix\\\``));
 
-  const withoutNotes = composeNotes({ generated: '', owner: 'o', repo: 'r', sha: SHA, version: VERSION });
-  assert.match(withoutNotes, /Changes in v0\.1\.1/);
+  const withoutNotes = composeNotes({
+    host: 'obsidian',
+    generated: '',
+    owner: 'o',
+    repo: 'r',
+    sha: SHA,
+    version: VERSION,
+  });
+  assert.match(withoutNotes, new RegExp(`Changes in the Obsidian build, version ${VERSION.replace(/\./g, '\\.')}`));
+  assert.match(withoutNotes, new RegExp(`http-md-obsidian-${VERSION.replace(/\./g, '\\.')}\\.zip`));
 });

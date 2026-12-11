@@ -1,10 +1,15 @@
-// Installable release artifacts: where they come from, how the Obsidian ZIP is
-// shaped, and what a complete pair must contain.
+// Installable release artifacts: where each host's file comes from, how the
+// Obsidian ZIP is shaped, and what a complete release of one host must contain.
+//
+// A release ships exactly one file: the VSIX for the extension, the ZIP for the
+// plugin. Each host has its own version and its own GitHub Release.
 
 import { copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { ReleaseError, formatVersion, parseVersion } from './semver.mjs';
+import { run } from './exec.mjs';
+import { HOST_INFO } from './hosts.mjs';
+import { ReleaseError, assertHost, formatVersion, parseVersion } from './semver.mjs';
 import { readZip, writeZip } from './zip.mjs';
 
 /** Everything a release publishes lands here. Git-ignored. */
@@ -16,48 +21,58 @@ export const OBSIDIAN_PLUGIN_ID = 'http-md';
 /** Exactly the files an Obsidian install needs. */
 export const OBSIDIAN_PLUGIN_FILES = ['main.js', 'manifest.json', 'versions.json', 'styles.css'];
 
-/** File names of one release, without paths. */
-export function artifactNames(version) {
-  return {
-    vsix: `http-md-vscode-${version}.vsix`,
-    zip: `http-md-obsidian-${version}.zip`,
-  };
+/** File name of one host's release, without a path. */
+export function artifactName(host, version) {
+  assertHost(host);
+  return HOST_INFO[host].artifactName(formatVersion(parseVersion(version)));
 }
 
-/** The asset names a complete release carries, in upload order. */
-export function expectedAssetNames(version) {
-  const names = artifactNames(version);
-  return [names.vsix, names.zip];
+/** The asset names a complete release of one host carries, in upload order. */
+export function expectedAssetNames(host, version) {
+  return [artifactName(host, version)];
 }
 
 /** Asset file paths for a version inside an artifact directory. */
-export function artifactFiles(dir, version) {
-  const names = artifactNames(version);
-  return [
-    { name: names.vsix, file: path.join(dir, names.vsix) },
-    { name: names.zip, file: path.join(dir, names.zip) },
-  ];
+export function artifactFiles(dir, host, version) {
+  const name = artifactName(host, version);
+  return [{ name, file: path.join(dir, name) }];
+}
+
+/**
+ * Builds one host's installable file, moves it into `outDir` under the release
+ * name and reads it back. Returns the file, its name and the verifier report.
+ */
+export async function buildArtifact({ root, host, version, outDir = ARTIFACT_DIR, log = console.log }) {
+  const text = formatVersion(parseVersion(version));
+  for (const [command, args] of HOST_INFO[assertHost(host)].build) {
+    await run(command, args, { cwd: root });
+  }
+  const file = await collectArtifact({ root, host, version: text, outDir });
+  const report = await verifyArtifact({ root, host, version: text, dir: outDir });
+  log(`Verified ${path.basename(file)} (${report.size} bytes, version ${text}).`);
+  return { name: path.basename(file), file, report };
 }
 
 /**
  * Moves the VSIX produced by `npm run package:vscode` into `outDir` under the
- * release name, and builds the Obsidian ZIP next to it.
+ * release name, or builds the Obsidian ZIP next to it.
  */
-export async function collectArtifacts({ root, version, outDir = ARTIFACT_DIR }) {
+export async function collectArtifact({ root, host, version, outDir = ARTIFACT_DIR }) {
+  assertHost(host);
   const text = formatVersion(parseVersion(version));
   const target = path.resolve(root, outDir);
   await mkdir(target, { recursive: true });
-  const names = artifactNames(text);
+  const name = artifactName(host, text);
+  const file = path.join(target, name);
 
-  const builtVsix = path.join(root, 'includes/vs-code/dist', `http-md-${text}.vsix`);
-  await assertFile(builtVsix, 'VSIX');
-  const vsix = path.join(target, names.vsix);
-  await copyFile(builtVsix, vsix);
-
-  const zip = path.join(target, names.zip);
-  await packObsidian({ root, version: text, outFile: zip });
-
-  return { vsix, zip };
+  if (host === 'vscode') {
+    const builtVsix = path.join(root, 'includes/vs-code/dist', `http-md-${text}.vsix`);
+    await assertFile(builtVsix, 'VSIX');
+    await copyFile(builtVsix, file);
+  } else {
+    await packObsidian({ root, version: text, outFile: file });
+  }
+  return file;
 }
 
 /** Zips the built Obsidian folder so it unpacks into `http-md/`. */
@@ -96,19 +111,14 @@ export async function packObsidian({ root, version, outFile }) {
 }
 
 /**
- * Reads both artifacts back and checks names, structure, versions and the
- * absence of sources/tests. Returns a short report for the workflow log.
+ * Reads one host's artifact back and checks its name, structure, version and
+ * the absence of sources/tests. Returns a short report for the workflow log.
  */
-export async function verifyArtifacts({ root, version, dir = ARTIFACT_DIR }) {
+export async function verifyArtifact({ root, host, version, dir = ARTIFACT_DIR }) {
+  assertHost(host);
   const text = formatVersion(parseVersion(version));
-  const target = path.resolve(root, dir);
-  const names = artifactNames(text);
-  const vsixPath = path.join(target, names.vsix);
-  const zipPath = path.join(target, names.zip);
-
-  const vsixInfo = await verifyVsix(vsixPath, text);
-  const zipInfo = await verifyZip(zipPath, text);
-  return { vsix: vsixInfo, zip: zipInfo };
+  const file = path.join(path.resolve(root, dir), artifactName(host, text));
+  return host === 'vscode' ? verifyVsix(file, text) : verifyZip(file, text);
 }
 
 async function verifyVsix(file, version) {
@@ -151,7 +161,14 @@ async function verifyVsix(file, version) {
     }
   }
 
-  return { path: file, size, name: manifest.name, version: manifest.version, entries: entries.length };
+  return {
+    host: 'vscode',
+    path: file,
+    size,
+    name: manifest.name,
+    version: manifest.version,
+    entries: entries.length,
+  };
 }
 
 async function verifyZip(file, version) {
@@ -190,7 +207,13 @@ async function verifyZip(file, version) {
     throw new ReleaseError(`${path.basename(file)} has an empty main.js.`);
   }
 
-  return { path: file, size, version: manifest.version, entries: entries.length };
+  return {
+    host: 'obsidian',
+    path: file,
+    size,
+    version: manifest.version,
+    entries: entries.length,
+  };
 }
 
 function readJson(byName, name, file) {

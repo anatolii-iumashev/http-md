@@ -5,7 +5,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ARTIFACT_DIR, artifactNames, packObsidian } from './artifacts.mjs';
+import { ARTIFACT_DIR, artifactName, packObsidian } from './artifacts.mjs';
 import { ReleaseError, formatVersion, parseVersion } from './semver.mjs';
 
 const isCli = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
@@ -20,7 +20,7 @@ if (isCli) {
     const text = formatVersion(parseVersion(version));
     const outFile = out
       ? path.resolve(out)
-      : path.join(path.resolve(root), ARTIFACT_DIR, artifactNames(text).zip);
+      : path.join(path.resolve(root), ARTIFACT_DIR, artifactName('obsidian', text));
     await packObsidian({ root: path.resolve(root), version: text, outFile });
     console.log(`Obsidian archive written: ${outFile}`);
   } catch (error) {

@@ -43,23 +43,27 @@ or `code --install-extension dist/http-md-<version>.vsix`.
 
 ## Releases
 
-Publishing is automated: every commit on `main` becomes its own GitHub Release with
-`http-md-vscode-X.Y.Z.vsix` and `http-md-obsidian-X.Y.Z.zip`, and both hosts share one version
-number. A normal commit bumps the patch; add `[minor]` or `[major]` to the commit subject to raise
-the minor or major (`[minor]` and `[major]` together are rejected).
+Publishing is automated per host. A commit that changes the extension (or the shared core it is
+built from) becomes its own GitHub Release with `http-md-vscode-X.Y.Z.vsix`, tagged
+`vscode-vX.Y.Z`. The Obsidian plugin has a separate train, a separate tag and its own number, so a
+change under `includes/obsidian` never moves the extension's version.
+
+A normal commit bumps the extension's patch; add `[minor]` or `[major]` to the commit subject to
+raise its minor or major (`[minor]` and `[major]` together are rejected).
 
 The version in `package.json` is a base version, not the release version: CI computes the tag,
-writes the version into a throwaway checkout with `scripts/release/prepare-release.mjs` and never
-commits it back. Do not bump `version` by hand for a release.
+writes the version into a throwaway checkout with
+`scripts/release/prepare-release.mjs vscode <X.Y.Z>` and never commits it back. Do not bump
+`version` by hand for a release.
 
 To reproduce a release locally, from the repository root:
 
 ```bash
-make release-local VERSION=0.1.1   # prepares the version, npm ci, npm run check, both artifacts
+make release-local HOST=vscode VERSION=0.1.2   # prepares the version, npm ci, npm run check, the VSIX
 ```
 
-Both installable files land in `build/release/`; `make release-local` prints the `git checkout`
-line that reverts the temporary version bump. The full contract is in
+The VSIX lands in `build/release/`; `make release-local` prints the `git checkout` line that
+reverts the temporary version bump. The full contract is in
 [../../docs/specs/release-automation.md](../../docs/specs/release-automation.md).
 
 ## Structure

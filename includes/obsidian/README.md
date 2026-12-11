@@ -38,11 +38,12 @@ same version replaces that version's folder. The version comes from `manifest.js
 
 ## Install into a vault
 
-Every commit on `main` is published as a GitHub Release. The easiest install is the release
-archive: download `http-md-obsidian-X.Y.Z.zip` from the
+Every release of the plugin is its own GitHub Release. The easiest install is the release archive:
+download `http-md-obsidian-X.Y.Z.zip` from the
 [releases page](https://github.com/anatolii-iumashev/http-md/releases), unpack it into
 `<vault>/.obsidian/plugins/` so that `.obsidian/plugins/http-md/manifest.json` exists, and enable
-the plugin. The VS Code extension is attached to the same release with the same version.
+the plugin. The release title starts with `http-md Obsidian` and names the version; it carries this
+file only. The VS Code extension is released separately, so it may have a different version.
 
 From a checkout:
 

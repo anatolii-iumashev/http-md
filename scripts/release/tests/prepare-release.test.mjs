@@ -57,21 +57,47 @@ async function readJson(root, relative) {
   return JSON.parse(await readFile(path.join(root, relative), 'utf8'));
 }
 
-test('writes the version into both packages, the manifest and the lockfile', async (t) => {
+test('a VS Code release writes only the extension package and its lock entry', async (t) => {
   const root = await fixture();
   t.after(() => rm(root, { recursive: true, force: true }));
 
-  const result = await applyVersion(root, '0.2.1');
+  const result = await applyVersion(root, 'vscode', '0.2.1');
 
   assert.equal(result.version, '0.2.1');
+  assert.equal(result.host, 'vscode');
   assert.deepEqual(result.changed.sort(), [
-    'includes/obsidian/manifest.json',
-    'includes/obsidian/package.json',
-    'includes/obsidian/versions.json',
     'includes/vs-code/package.json',
     'package-lock.json',
   ]);
   assert.equal((await readJson(root, VERSION_FILES.vscodePackage)).version, '0.2.1');
+
+  const lockfile = await readJson(root, VERSION_FILES.rootLockfile);
+  assert.equal(lockfile.packages['includes/vs-code'].version, '0.2.1');
+  assert.equal(
+    lockfile.packages['includes/obsidian'].version,
+    '0.1.0',
+    'the other host keeps its own version',
+  );
+  assert.equal(lockfile.packages[''].version, '0.0.0', 'the workspace root keeps its version');
+
+  assert.equal((await readJson(root, VERSION_FILES.obsidianPackage)).version, '0.1.0');
+  assert.equal((await readJson(root, VERSION_FILES.obsidianManifest)).version, '0.1.0');
+  assert.deepEqual(await readJson(root, VERSION_FILES.obsidianVersions), { '0.1.0': '1.5.0' });
+});
+
+test('an Obsidian release writes the plugin manifests, history and its lock entry', async (t) => {
+  const root = await fixture();
+  t.after(() => rm(root, { recursive: true, force: true }));
+
+  const result = await applyVersion(root, 'obsidian', '0.2.1');
+
+  assert.equal(result.host, 'obsidian');
+  assert.deepEqual(result.changed.sort(), [
+    'includes/obsidian/manifest.json',
+    'includes/obsidian/package.json',
+    'includes/obsidian/versions.json',
+    'package-lock.json',
+  ]);
   assert.equal((await readJson(root, VERSION_FILES.obsidianPackage)).version, '0.2.1');
   assert.equal((await readJson(root, VERSION_FILES.obsidianManifest)).version, '0.2.1');
   assert.deepEqual(await readJson(root, VERSION_FILES.obsidianVersions), {
@@ -80,16 +106,16 @@ test('writes the version into both packages, the manifest and the lockfile', asy
   });
 
   const lockfile = await readJson(root, VERSION_FILES.rootLockfile);
-  assert.equal(lockfile.packages['includes/vs-code'].version, '0.2.1');
   assert.equal(lockfile.packages['includes/obsidian'].version, '0.2.1');
-  assert.equal(lockfile.packages[''].version, '0.0.0', 'the workspace root keeps its version');
+  assert.equal(lockfile.packages['includes/vs-code'].version, '0.1.0');
+  assert.equal((await readJson(root, VERSION_FILES.vscodePackage)).version, '0.1.0');
 });
 
 test('keeps the rest of a file byte-identical, escapes included', async (t) => {
   const root = await fixture();
   t.after(() => rm(root, { recursive: true, force: true }));
 
-  await applyVersion(root, '0.2.1');
+  await applyVersion(root, 'vscode', '0.2.1');
   const text = await readFile(path.join(root, VERSION_FILES.vscodePackage), 'utf8');
   assert.match(text, /"displayName": "http-md \\u2014 test"/);
   assert.match(text, /"version": "0\.2\.1"/);
@@ -99,8 +125,8 @@ test('keeps minAppVersion and the versions history', async (t) => {
   const root = await fixture();
   t.after(() => rm(root, { recursive: true, force: true }));
 
-  await applyVersion(root, '0.2.0');
-  await applyVersion(root, '0.2.1');
+  await applyVersion(root, 'obsidian', '0.2.0');
+  await applyVersion(root, 'obsidian', '0.2.1');
   assert.deepEqual(await readJson(root, VERSION_FILES.obsidianVersions), {
     '0.1.0': '1.5.0',
     '0.2.0': '1.5.0',
@@ -113,18 +139,19 @@ test('is idempotent for the version it already wrote', async (t) => {
   const root = await fixture();
   t.after(() => rm(root, { recursive: true, force: true }));
 
-  await applyVersion(root, '0.2.1');
-  const second = await applyVersion(root, '0.2.1');
+  await applyVersion(root, 'vscode', '0.2.1');
+  const second = await applyVersion(root, 'vscode', '0.2.1');
   assert.deepEqual(second.changed, []);
 });
 
-test('rejects an invalid version', async (t) => {
+test('rejects an invalid version and an unknown host', async (t) => {
   const root = await fixture();
   t.after(() => rm(root, { recursive: true, force: true }));
 
   for (const invalid of ['v0.2.1', '0.2', '0.2.1-rc.1']) {
-    await assert.rejects(() => applyVersion(root, invalid), ReleaseError);
+    await assert.rejects(() => applyVersion(root, 'vscode', invalid), ReleaseError);
   }
+  await assert.rejects(() => applyVersion(root, 'firefox', '0.2.1'), /Unknown host/);
 });
 
 test('refuses a version mismatch between the Obsidian package and manifest', async (t) => {
@@ -134,7 +161,20 @@ test('refuses a version mismatch between the Obsidian package and manifest', asy
   const manifest = path.join(root, VERSION_FILES.obsidianManifest);
   await writeFile(manifest, JSON.stringify({ id: 'http-md', version: '0.0.9', minAppVersion: '1.5.0' }, null, 2));
 
-  await assert.rejects(() => applyVersion(root, '0.2.1'), /disagree/);
+  await assert.rejects(() => applyVersion(root, 'obsidian', '0.2.1'), /disagree/);
+});
+
+test('a VS Code release ignores the Obsidian manifests', async (t) => {
+  const root = await fixture();
+  t.after(() => rm(root, { recursive: true, force: true }));
+
+  await writeFile(
+    path.join(root, VERSION_FILES.obsidianManifest),
+    JSON.stringify({ id: 'http-md', version: '0.0.9', minAppVersion: '1.5.0' }, null, 2),
+  );
+
+  const result = await applyVersion(root, 'vscode', '0.2.1');
+  assert.equal(result.version, '0.2.1');
 });
 
 test('refuses a versions.json entry that contradicts minAppVersion', async (t) => {
@@ -146,17 +186,26 @@ test('refuses a versions.json entry that contradicts minAppVersion', async (t) =
     JSON.stringify({ '0.1.0': '1.5.0', '0.2.1': '1.0.0' }, null, 2),
   );
 
-  await assert.rejects(() => applyVersion(root, '0.2.1'), /minAppVersion is 1\.5\.0/);
+  await assert.rejects(() => applyVersion(root, 'obsidian', '0.2.1'), /minAppVersion is 1\.5\.0/);
 });
 
-test('refuses a lockfile without the workspaces', async (t) => {
+test('refuses a lockfile without the host workspace', async (t) => {
   const root = await fixture();
   t.after(() => rm(root, { recursive: true, force: true }));
 
   await writeFile(
     path.join(root, VERSION_FILES.rootLockfile),
-    JSON.stringify({ name: 'x', version: '0.0.0', lockfileVersion: 3, packages: {} }, null, 2),
+    JSON.stringify(
+      {
+        name: 'x',
+        version: '0.0.0',
+        lockfileVersion: 3,
+        packages: { 'includes/vs-code': { name: 'http-md', version: '0.1.0' } },
+      },
+      null,
+      2,
+    ),
   );
 
-  await assert.rejects(() => applyVersion(root, '0.2.1'), /no entry for the workspace/);
+  await assert.rejects(() => applyVersion(root, 'obsidian', '0.2.1'), /no entry for the workspace/);
 });
