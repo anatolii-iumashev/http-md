@@ -1,6 +1,7 @@
 # http-md
 
-Run HTTP requests written in Markdown blocks — `http`, `rest`, `httpie` — and read the response
+Run HTTP requests written in Markdown blocks — `http`, `rest`, `httpie`, or a shell block whose
+`http …` command carries the request — and read the response
 without leaving the editor or note.
 
 ## Register

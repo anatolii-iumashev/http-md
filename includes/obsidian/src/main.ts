@@ -1,5 +1,6 @@
 import { MarkdownView, Notice, Plugin, TFile, normalizePath } from 'obsidian';
 import type { Editor, MarkdownFileInfo } from 'obsidian';
+import { SHELL_LABELS } from '../../vs-code/src/parser';
 import { discoverMarkdownRequests, identityOf, locateRequestAtLine } from './discovery';
 import type { ExecutionOptions, RequestDiscoveryConfig } from './types';
 import { renderRequestBlock } from './block';
@@ -12,8 +13,14 @@ import type { LastRun, RunSource } from './state';
 import { assertVaultPath, parentFolderOf } from './vaultPath';
 import { ResponseView, SaveResponseModal, VIEW_TYPE, savePathForDefault } from './view';
 
-/** Reading-view block labels; fixed in 0.1.0. */
+/** Reading-view block labels that the plugin renders itself. */
 export const BLOCK_LABELS = ['http', 'rest', 'httpie'] as const;
+
+/**
+ * Every label discovery accepts: the three request labels plus shell blocks,
+ * whose `http …` commands are found inside the script.
+ */
+export const DISCOVERY_LABELS = [...BLOCK_LABELS, ...SHELL_LABELS];
 
 export default class HttpMdPlugin extends Plugin {
   override settings: HttpMdSettings = { ...DEFAULT_SETTINGS };
@@ -41,7 +48,9 @@ export default class HttpMdPlugin extends Plugin {
     this.registerView(VIEW_TYPE, (leaf) => new ResponseView(leaf, this));
     this.addSettingTab(new HttpMdSettingTab(this.app, this));
 
-    for (const label of BLOCK_LABELS) {
+    // Shell blocks use a code-block processor too: a post-processor only runs in
+    // Reading view, while this path works in Live Preview as well.
+    for (const label of [...BLOCK_LABELS, ...SHELL_LABELS]) {
       this.registerMarkdownCodeBlockProcessor(label, (source, el, ctx) => {
         renderRequestBlock(this, label, source, el, ctx);
       });
@@ -65,10 +74,11 @@ export default class HttpMdPlugin extends Plugin {
 
   discoveryConfig(): RequestDiscoveryConfig {
     return {
-      fenceLabels: [...BLOCK_LABELS],
+      fenceLabels: [...DISCOVERY_LABELS],
       httpDialect: this.settings.httpDialect,
     };
   }
+
 
   executionOptions(): ExecutionOptions {
     return {

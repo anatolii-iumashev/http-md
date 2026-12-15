@@ -40,6 +40,22 @@ test('reading view: after lines moved above, identical block text still resolves
   assert.equal(identity?.startLine, 5);
 });
 
+test('reading view: a bash block resolves from its rendered source', () => {
+  const shellConfig: RequestDiscoveryConfig = {
+    fenceLabels: ['http', 'rest', 'httpie', 'bash'],
+    httpDialect: 'auto',
+  };
+  const source = `echo '{"a": 1}' | http POST https://example.test/x`;
+  const note = ['# Note', '', '```bash', source, '```'].join('\n');
+  const identity = resolveClickTarget(
+    note,
+    { label: 'bash', source, relativeStart: 0, requestIndex: 0, sectionLine: -1 },
+    shellConfig,
+  );
+  assert.equal(identity?.startLine, 3);
+  assert.equal(identity?.url, 'https://example.test/x');
+});
+
 test('reading view: a removed block is an error, not another request', () => {
   const note = ['# No request blocks left', '', 'Just text.'].join('\n');
   assert.equal(resolveClickTarget(note, target(0), config), undefined);

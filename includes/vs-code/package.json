@@ -230,9 +230,13 @@
           "default": [
             "http",
             "rest",
-            "httpie"
+            "httpie",
+            "bash",
+            "sh",
+            "shell",
+            "zsh"
           ],
-          "description": "Markdown fenced block labels treated as HTTP requests."
+          "markdownDescription": "Markdown fenced block labels treated as HTTP requests. `bash`, `sh`, `shell` and `zsh` blocks are read as shell scripts: every `http …` command runs, and a body piped into it (`echo … | http …`) is sent."
         },
         "httpMd.httpDialect": {
           "type": "string",

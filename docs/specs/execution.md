@@ -122,7 +122,9 @@ Then:
 
 - **HTTPie requests**: the original tokens after the leading `http`/`httpie` are passed through.
   This preserves flags such as `-a`, `--form` and `--json`, and the URL exactly as written (after
-  variable substitution).
+  variable substitution). A body piped into the command in a shell block is not part of the tokens,
+  so it is appended as `--raw <body>`; `--ignore-stdin` is always passed, so the real stdin stays
+  empty.
 - **REST requests**: the arguments are rebuilt as optional `METHOD`, the URL, `name==value` query
   items, `name:value` headers, and `--raw <body>` when a body exists.
 

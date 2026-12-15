@@ -50,6 +50,7 @@ includes/vs-code/   the VS Code extension (its own package.json, manifest, tests
 includes/obsidian/  the Obsidian plugin (manifest.json, src/, tests/, dist/ build output)
 scripts/release/    the release tooling: version maths, artifacts, GitHub publication
 docs/               RFCs, including docs/rfc/obsidian-plugin.md
+CHANGELOG.md        what changed, one section per day
 .github/workflows/  check.yml (pull requests, every branch),
                     release-vscode.yml, release-obsidian.yml, release-both.yml (manual)
 ```
@@ -84,6 +85,7 @@ Each workspace also works alone: `cd includes/vs-code && npm run build`, or
 
 - [docs/specs/index.md](docs/specs/index.md) — the current behavior specification for both hosts.
 - [docs/specs/release-automation.md](docs/specs/release-automation.md) — how a commit becomes a release of each host.
+- [CHANGELOG.md](CHANGELOG.md) — what changed, one section per day.
 - [includes/vs-code/README.md](includes/vs-code/README.md) — VS Code install, syntax, settings.
 - [includes/vs-code/DEVELOPMENT.md](includes/vs-code/DEVELOPMENT.md) — extension build, structure, tests.
 - [includes/obsidian/README.md](includes/obsidian/README.md) — Obsidian install, commands, settings.

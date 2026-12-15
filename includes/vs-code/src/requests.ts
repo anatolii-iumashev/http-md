@@ -1,7 +1,7 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { Config } from './config';
-import { DialectMode, ParsedRequest, parseBlock, scanFences } from './parser';
+import { DialectMode, isShellLabel, ParsedRequest, parseBlock, scanFences } from './parser';
 import { parseDotenv } from './variables';
 
 export interface LocatedRequest {
@@ -33,6 +33,9 @@ function isMarkdown(document: vscode.TextDocument): boolean {
 }
 
 function modeForLabel(label: string, config: Config): DialectMode {
+  if (isShellLabel(label)) {
+    return 'shell';
+  }
   if (label === 'httpie') {
     return 'httpie';
   }

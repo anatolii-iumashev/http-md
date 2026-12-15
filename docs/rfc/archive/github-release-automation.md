@@ -1,9 +1,9 @@
 ---
 title: "Ручные GitHub Releases: отдельно для VS Code и Obsidian"
 type: rfc
-status: delivery
+status: implemented
 created: 2026-12-10
-updated: 2026-12-11
+updated: 2026-12-14
 ---
 
 # Ручные GitHub Releases: отдельно для VS Code и Obsidian
@@ -209,42 +209,42 @@ host README, `includes/vs-code/DEVELOPMENT.md`, `AGENTS.md` и специфик�
 
 ### 1. Две независимые линии версий
 
-- [x] Нумерация хостов независима: теги `vscode-vX.Y.Z` и `obsidian-vX.Y.Z` читаются раздельно, версия одного хоста не поднимает другой. ([semver.test.mjs](../../scripts/release/tests/semver.test.mjs), [plan.test.mjs](../../scripts/release/tests/plan.test.mjs) — «the two hosts number their releases apart».)
-- [x] Теги прежнего единого train (`v0.1.0`–`v0.1.2`) считаются базой обоих хостов и не переносятся. ([plan.test.mjs](../../scripts/release/tests/plan.test.mjs) — «a legacy shared tag is the base of both hosts».)
-- [x] Обычные коммиты повышают patch своей линии, `[minor]` — minor, `[major]` — major, а сочетание маркеров отклоняется без релиза. ([plan.test.mjs](../../scripts/release/tests/plan.test.mjs), [semver.test.mjs](../../scripts/release/tests/semver.test.mjs).)
-- [x] Первая версия хоста без тегов — `0.1.0` независимо от маркера. ([plan.test.mjs](../../scripts/release/tests/plan.test.mjs), [semver.test.mjs](../../scripts/release/tests/semver.test.mjs).)
+- [x] Нумерация хостов независима: теги `vscode-vX.Y.Z` и `obsidian-vX.Y.Z` читаются раздельно, версия одного хоста не поднимает другой. ([semver.test.mjs](../../../scripts/release/tests/semver.test.mjs), [plan.test.mjs](../../../scripts/release/tests/plan.test.mjs) — «the two hosts number their releases apart».)
+- [x] Теги прежнего единого train (`v0.1.0`–`v0.1.2`) считаются базой обоих хостов и не переносятся. ([plan.test.mjs](../../../scripts/release/tests/plan.test.mjs) — «a legacy shared tag is the base of both hosts».)
+- [x] Обычные коммиты повышают patch своей линии, `[minor]` — minor, `[major]` — major, а сочетание маркеров отклоняется без релиза. ([plan.test.mjs](../../../scripts/release/tests/plan.test.mjs), [semver.test.mjs](../../../scripts/release/tests/semver.test.mjs).)
+- [x] Первая версия хоста без тегов — `0.1.0` независимо от маркера. ([plan.test.mjs](../../../scripts/release/tests/plan.test.mjs), [semver.test.mjs](../../../scripts/release/tests/semver.test.mjs).)
 - [x] После выпуска в `main` нет коммитов от CI и изменений версионных файлов сверх исходного коммита. (Публикация не коммитит: версия живёт в теге и артефактах.)
 
 ### 2. Ручной запуск на один коммит
 
-- [x] Ни один release workflow не реагирует на push: единственный триггер — `workflow_dispatch`. ([release-vscode.yml](../../.github/workflows/release-vscode.yml), [release-obsidian.yml](../../.github/workflows/release-obsidian.yml), [release-both.yml](../../.github/workflows/release-both.yml).)
-- [x] Три действия: только VS Code, только Obsidian, оба сразу; `release both` запускает обе линии последовательно в одном job и не использует переиспользуемые workflow с их `concurrency`. ([release-both.yml](../../.github/workflows/release-both.yml).)
-- [x] Один запуск выпускает ровно один коммит: `--sha` по умолчанию `HEAD`, очередь и backlog отсутствуют. ([run.mjs](../../scripts/release/run.mjs), [plan.test.mjs](../../scripts/release/tests/plan.test.mjs).)
-- [x] `main` проверяется на каждом push, чтобы ручной релиз не был единственным гейтом. ([check.yml](../../.github/workflows/check.yml) — `on: push` без фильтра веток.)
+- [x] Ни один release workflow не реагирует на push: единственный триггер — `workflow_dispatch`. ([release-vscode.yml](../../../.github/workflows/release-vscode.yml), [release-obsidian.yml](../../../.github/workflows/release-obsidian.yml), [release-both.yml](../../../.github/workflows/release-both.yml).)
+- [x] Три действия: только VS Code, только Obsidian, оба сразу; `release both` запускает обе линии последовательно в одном job и не использует переиспользуемые workflow с их `concurrency`. ([release-both.yml](../../../.github/workflows/release-both.yml).)
+- [x] Один запуск выпускает ровно один коммит: `--sha` по умолчанию `HEAD`, очередь и backlog отсутствуют. ([run.mjs](../../../scripts/release/run.mjs), [plan.test.mjs](../../../scripts/release/tests/plan.test.mjs).)
+- [x] `main` проверяется на каждом push, чтобы ручной релиз не был единственным гейтом. ([check.yml](../../../.github/workflows/check.yml) — `on: push` без фильтра веток.)
 
 ### 3. Подготовка версии и обязательные проверки
 
-- [x] Workflow проверки выполняет `npm ci` и `npm run check` на Node.js 22 для pull request и для любого push, включая `main`, и не имеет права публикации. ([check.yml](../../.github/workflows/check.yml) — `permissions: contents: read`.)
-- [x] Скрипт подготовки меняет только файлы выбранного хоста: VS Code — свой `package.json` и свою запись lockfile; Obsidian — свои `package.json`, `manifest.json`, `versions.json` и запись lockfile. `minAppVersion` не меняется. ([prepare-release.test.mjs](../../scripts/release/tests/prepare-release.test.mjs).)
-- [x] Релиз собирается и проверяется на полном SHA выбранного коммита, а артефакты не переиспользуются между запусками. ([run.mjs](../../scripts/release/run.mjs): detached checkout, очистка `dist`, свой `npm ci` и `npm run check`.)
+- [x] Workflow проверки выполняет `npm ci` и `npm run check` на Node.js 22 для pull request и для любого push, включая `main`, и не имеет права публикации. ([check.yml](../../../.github/workflows/check.yml) — `permissions: contents: read`.)
+- [x] Скрипт подготовки меняет только файлы выбранного хоста: VS Code — свой `package.json` и свою запись lockfile; Obsidian — свои `package.json`, `manifest.json`, `versions.json` и запись lockfile. `minAppVersion` не меняется. ([prepare-release.test.mjs](../../../scripts/release/tests/prepare-release.test.mjs).)
+- [x] Релиз собирается и проверяется на полном SHA выбранного коммита, а артефакты не переиспользуются между запусками. ([run.mjs](../../../scripts/release/run.mjs): detached checkout, очистка `dist`, свой `npm ci` и `npm run check`.)
 - [x] Намеренно сломанный typecheck или тест не создаёт публичный тег/release. (Ошибка шага останавливает запуск до публикации.)
 
 ### 4. Артефакты
 
-- [x] Каждый published release несёт ровно один файл своего хоста: `http-md-vscode-X.Y.Z.vsix` или `http-md-obsidian-X.Y.Z.zip`, с ненулевым размером и версией, равной тегу. ([artifacts.test.mjs](../../scripts/release/tests/artifacts.test.mjs).)
-- [x] Распакованный VSIX содержит собранный `dist/extension.js`, правильные `name`, `publisher`, `version` и не содержит файлы Obsidian, тесты или исходники. ([artifacts.test.mjs](../../scripts/release/tests/artifacts.test.mjs).)
-- [x] ZIP распаковывается в `http-md/` с `main.js`, `manifest.json`, `versions.json`, `styles.css`; версии согласованы, лишних и пользовательских файлов нет. ([artifacts.test.mjs](../../scripts/release/tests/artifacts.test.mjs).)
-- [x] Сборка одного хоста не требует собранного второго: VS Code собирается и проверяется без Obsidian `dist`. ([artifacts.test.mjs](../../scripts/release/tests/artifacts.test.mjs).)
+- [x] Каждый published release несёт ровно один файл своего хоста: `http-md-vscode-X.Y.Z.vsix` или `http-md-obsidian-X.Y.Z.zip`, с ненулевым размером и версией, равной тегу. ([artifacts.test.mjs](../../../scripts/release/tests/artifacts.test.mjs).)
+- [x] Распакованный VSIX содержит собранный `dist/extension.js`, правильные `name`, `publisher`, `version` и не содержит файлы Obsidian, тесты или исходники. ([artifacts.test.mjs](../../../scripts/release/tests/artifacts.test.mjs).)
+- [x] ZIP распаковывается в `http-md/` с `main.js`, `manifest.json`, `versions.json`, `styles.css`; версии согласованы, лишних и пользовательских файлов нет. ([artifacts.test.mjs](../../../scripts/release/tests/artifacts.test.mjs).)
+- [x] Сборка одного хоста не требует собранного второго: VS Code собирается и проверяется без Obsidian `dist`. ([artifacts.test.mjs](../../../scripts/release/tests/artifacts.test.mjs).)
 - [ ] Скачанный VSIX первой линии установлен в реальный VS Code, CodeLens и round-trip запроса работают; скачанный ZIP установлен в реальный desktop vault, Send в Reading view и команда у курсора работают. Если доступ к приложению невозможен, этот пункт явно остаётся невыполненным, а не заменяется успешной сборкой. (Ранее установлен VSIX `v0.1.0` из единого train; первая публикация раздельных линий ещё не выполнялась — пункт проверяется после неё.)
 
 ### 5. Публикация, идемпотентность и эксплуатация
 
-- [x] Каждый workflow имеет свой `concurrency`-ключ без отмены и только необходимый `contents: write` на release job; полная история Git; внешние release-секреты не требуются. ([release-vscode.yml](../../.github/workflows/release-vscode.yml), [release-obsidian.yml](../../.github/workflows/release-obsidian.yml), [release-both.yml](../../.github/workflows/release-both.yml).)
-- [x] Заголовок и заметки релиза называют хост и версию артефакта; заметки содержат исходный SHA и инструкцию только своего хоста. ([publish.mjs](../../scripts/release/publish.mjs), [publish.test.mjs](../../scripts/release/tests/publish.test.mjs), [hosts.test.mjs](../../scripts/release/tests/hosts.test.mjs).)
-- [x] Draft становится публичным только после загрузки и проверки asset; тег указывает на полный исходный SHA. ([publish.mjs](../../scripts/release/publish.mjs), [publish.test.mjs](../../scripts/release/tests/publish.test.mjs).)
-- [x] Один коммит может нести два релиза: релиз другого хоста на том же SHA не считается «уже опубликованным». ([publish.test.mjs](../../scripts/release/tests/publish.test.mjs), [plan.test.mjs](../../scripts/release/tests/plan.test.mjs).)
-- [x] Повторный запуск для завершённого SHA не создаёт дублей; повтор после прерванной загрузки продолжает draft. ([publish.test.mjs](../../scripts/release/tests/publish.test.mjs).)
-- [x] Конфликт существующего тега останавливает выпуск; ни один сценарий retry не удаляет и не перезаписывает публичный release. ([plan.test.mjs](../../scripts/release/tests/plan.test.mjs), [publish.test.mjs](../../scripts/release/tests/publish.test.mjs).)
+- [x] Каждый workflow имеет свой `concurrency`-ключ без отмены и только необходимый `contents: write` на release job; полная история Git; внешние release-секреты не требуются. ([release-vscode.yml](../../../.github/workflows/release-vscode.yml), [release-obsidian.yml](../../../.github/workflows/release-obsidian.yml), [release-both.yml](../../../.github/workflows/release-both.yml).)
+- [x] Заголовок и заметки релиза называют хост и версию артефакта; заметки содержат исходный SHA и инструкцию только своего хоста. ([publish.mjs](../../../scripts/release/publish.mjs), [publish.test.mjs](../../../scripts/release/tests/publish.test.mjs), [hosts.test.mjs](../../../scripts/release/tests/hosts.test.mjs).)
+- [x] Draft становится публичным только после загрузки и проверки asset; тег указывает на полный исходный SHA. ([publish.mjs](../../../scripts/release/publish.mjs), [publish.test.mjs](../../../scripts/release/tests/publish.test.mjs).)
+- [x] Один коммит может нести два релиза: релиз другого хоста на том же SHA не считается «уже опубликованным». ([publish.test.mjs](../../../scripts/release/tests/publish.test.mjs), [plan.test.mjs](../../../scripts/release/tests/plan.test.mjs).)
+- [x] Повторный запуск для завершённого SHA не создаёт дублей; повтор после прерванной загрузки продолжает draft. ([publish.test.mjs](../../../scripts/release/tests/publish.test.mjs).)
+- [x] Конфликт существующего тега останавливает выпуск; ни один сценарий retry не удаляет и не перезаписывает публичный release. ([plan.test.mjs](../../../scripts/release/tests/plan.test.mjs), [publish.test.mjs](../../../scripts/release/tests/publish.test.mjs).)
 - [ ] Первая ручная публикация раздельных линий на GitHub: запуск **release both** на `22c9bcf` создаёт `vscode-v0.1.3` и `obsidian-v0.1.3` с одним asset каждый. (Ожидает запуска; план подтверждён dry-run.)
 - [x] README, DEVELOPMENT, AGENTS и спецификация релиза описывают ручной запуск, `[minor]`/`[major]`, восстановление и ссылку на RFC; публикация в каталоги не заявлена как реализованная. `ROADMAP.md` содержит только открытые задачи.
 
@@ -281,7 +281,7 @@ X.Y.Z» делают страницу релизов понятной без о�
 
 ### 1. Автотесты логики выпуска
 
-- [scripts/release/tests/](../../scripts/release/tests/) — 69 тестов: SemVer и маркеры, теги хостов,
+- [scripts/release/tests/](../../../scripts/release/tests/) — 69 тестов: SemVer и маркеры, теги хостов,
   заголовки и артефакты хостов, планировщик одного коммита, запись версий по хосту, ZIP, структура
   артефактов, GitHub-клиент, публикация, git-хелперы.
 - Запуск: `npm run check:release` (он же первый шаг `npm run check`).
@@ -296,12 +296,12 @@ X.Y.Z» делают страницу релизов понятной без о�
   `http-md-obsidian-0.1.3.zip` (ровно 4 файла в папке `http-md/`).
 - `make release-local VERSION=0.1.3` без `HOST` собирает обе линии с одним номером.
 - Ручная проверка по шагам: `npm run release:prepare -- <host> <version>` →
-  `npm run release:package -- <host> <version>` → [verify-artifacts.mjs](../../scripts/release/verify-artifacts.mjs).
+  `npm run release:package -- <host> <version>` → [verify-artifacts.mjs](../../../scripts/release/verify-artifacts.mjs).
 - Ожидаемый результат: `http-md-vscode-<version>.vsix` (11 записей, внутри
   `extension/dist/extension.js` и `extension/package.json` с версией выпуска) и
   `http-md-obsidian-<version>.zip` (ровно 4 файла).
 - Откат временной версии: строка `git checkout -- …`, которую печатает `make release-local`.
-- Контракт версий: [release-automation.md](../specs/release-automation.md).
+- Контракт версий: [release-automation.md](../../specs/release-automation.md).
 
 ### 3. Что выпустит следующий запуск
 
@@ -319,7 +319,7 @@ X.Y.Z» делают страницу релизов понятной без о�
   заголовки `http-md VS Code 0.1.3` и `http-md Obsidian 0.1.3`.
 - Отдельные действия **release vscode** и **release obsidian** дают тот же результат по одному.
 - Скачать VSIX и установить: `code --install-extension http-md-vscode-0.1.3.vsix`; открыть
-  [includes/vs-code/samples/demo.md](../../includes/vs-code/samples/demo.md) и убедиться, что
+  [includes/vs-code/samples/demo.md](../../../includes/vs-code/samples/demo.md) и убедиться, что
   CodeLens «▶ Send» работает и запрос возвращает ответ.
 - Скачать ZIP и распаковать в `<vault>/.obsidian/plugins/`; убедиться, что
   `.obsidian/plugins/http-md/manifest.json` существует, включить плагин и отправить запрос из
@@ -331,21 +331,21 @@ X.Y.Z» делают страницу релизов понятной без о�
   major.
 - Коммит с `[minor]` **и** `[major]` → запуск падает до публикации, тега нет.
 - Коммит, для которого релиз уже выпущен → `already published`, новых тегов нет.
-- Ожидаемая логика: [plan.test.mjs](../../scripts/release/tests/plan.test.mjs).
+- Ожидаемая логика: [plan.test.mjs](../../../scripts/release/tests/plan.test.mjs).
 
 ### 6. Повторный запуск и восстановление
 
-- Re-run уже завершённого запуска → «already published», новых тегов нет ([publish.test.mjs](../../scripts/release/tests/publish.test.mjs)).
+- Re-run уже завершённого запуска → «already published», новых тегов нет ([publish.test.mjs](../../../scripts/release/tests/publish.test.mjs)).
 - Удалить asset у черновика и запустить снова → черновик продолжается, файл перезагружается,
   версия сохраняется.
 - Занять номер версии чужим тегом той же линии на другом коммите → запуск останавливается с
-  конфликтом ([plan.test.mjs](../../scripts/release/tests/plan.test.mjs)).
+  конфликтом ([plan.test.mjs](../../../scripts/release/tests/plan.test.mjs)).
 - Публичный release с отсутствующим asset не перезаписывается — только ручной ремонт.
 
 ### 7. Pull request и ветки
 
 - PR и push в любую ветку, включая `main` → workflow **check**: `npm ci` + `npm run check`, без
-  прав записи ([check.yml](../../.github/workflows/check.yml)).
+  прав записи ([check.yml](../../../.github/workflows/check.yml)).
 - В списке релизов после push ничего не появляется.
 
 ## Открытые вопросы

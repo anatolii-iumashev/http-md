@@ -2,7 +2,7 @@
 title: "Release automation"
 status: done
 completed: 2026-12-11
-rfc: ../rfc/github-release-automation.md
+rfc: ../rfc/archive/github-release-automation.md
 ---
 
 # Spec: Release automation

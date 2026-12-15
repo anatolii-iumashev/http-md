@@ -170,12 +170,18 @@ Authorization: Bearer {{TOKEN}}
 9. Closing and reopening the view restores the last response; disabling and enabling the plugin
    does not duplicate commands or buttons.
 10. In light and dark themes the request line, status, redirects, headers and metadata are visually
-    distinct from the body, and a JSON or HTML body is code-highlighted. A body containing `<img>`,
-    `<script>`, Markdown links or fence-like lines stays inactive text.
+    distinct from the body, and a JSON body renders as a tree while an HTML body is
+    code-highlighted. A body containing `<img>`, `<script>`, Markdown links or fence-like lines
+    stays inactive text.
 11. A plain/CSV or oversized body keeps the HTTP lines highlighted while the body stays plain, and
     a failed request/Prism load never empties the view or shows a Notice.
 12. Sending two requests quickly leaves the newest response and its highlight in the view; Copy
     response and Save response still produce exactly the formatted text.
+13. Selecting response text and copying it works; per-section Copy, per-header Copy and per-JSON
+    value Copy put the expected text on the clipboard. Folding Headers and Body hides their
+    content; Expand all / Collapse all work on a JSON body.
+14. Find (and Ctrl/Cmd+F with the view focused) counts matches, Enter/Shift+Enter step with
+    wrap-around, a match inside a folded section opens it, and Escape clears the highlights.
 
 ## 6. Build artifacts and versions
 

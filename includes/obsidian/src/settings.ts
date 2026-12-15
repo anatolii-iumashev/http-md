@@ -130,7 +130,7 @@ export class HttpMdSettingTab extends PluginSettingTab {
 
     containerEl.createEl('p', {
       cls: 'setting-item-description',
-      text: 'Block labels are fixed to http, rest and httpie in 0.1.0.',
+      text: 'Request labels are fixed to http, rest and httpie in 0.1.0. Bash, sh, shell and zsh blocks are also scanned for an http command.',
     });
   }
 }

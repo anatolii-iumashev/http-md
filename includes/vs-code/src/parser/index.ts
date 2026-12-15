@@ -1,14 +1,16 @@
 import { parseHttpie } from './httpie';
 import { parseRest, splitRestBlocks } from './rest';
+import { parseShell } from './shell';
 import { ParsedRequest, ParseOutput } from './types';
 
 export * from './types';
 export { parseHttpie } from './httpie';
 export { parseRest, splitRestBlocks } from './rest';
+export { isShellLabel, parseShell, SHELL_LABELS } from './shell';
 export { scanFences } from './markdown';
 export { tokenize } from './tokenizer';
 
-export type DialectMode = 'httpie' | 'rest' | 'auto';
+export type DialectMode = 'httpie' | 'rest' | 'shell' | 'auto';
 
 /** Detects a block's dialect: the first meaningful line starts with `http` → HTTPie. */
 export function detectDialect(source: string): 'httpie' | 'rest' {
@@ -60,6 +62,8 @@ export function parseBlock(
       return parseHttpie(source, firstLine);
     case 'rest':
       return parseRest(source, firstLine);
+    case 'shell':
+      return parseShell(source, firstLine);
     default:
       return parseAuto(source, firstLine);
   }

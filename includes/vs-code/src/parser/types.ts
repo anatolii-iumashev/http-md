@@ -28,6 +28,8 @@ export interface ParsedRequest {
   endLine: number;
   /** Raw HTTPie tokens — used in httpie-cli mode. */
   httpieTokens?: string[];
+  /** The body was piped into the command (`echo … | http …`) rather than written as items. */
+  bodyFromStdin?: boolean;
   warnings: string[];
 }
 

@@ -1,5 +1,5 @@
 import type { DialectMode, ParsedRequest } from '../../vs-code/src/parser';
-import { parseBlock, scanFences } from '../../vs-code/src/parser';
+import { isShellLabel, parseBlock, scanFences } from '../../vs-code/src/parser';
 import type { RequestDiscoveryConfig } from './types';
 import { parseDotenv } from './variables';
 
@@ -27,6 +27,9 @@ export interface RequestIdentity {
 }
 
 export function modeForLabel(label: string, config: RequestDiscoveryConfig): DialectMode {
+  if (isShellLabel(label)) {
+    return 'shell';
+  }
   if (label === 'httpie') {
     return 'httpie';
   }

@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseBlock, parseHttpie, parseRest, scanFences, tokenize } from '../src/parser';
+import {
+  parseBlock,
+  parseHttpie,
+  parseRest,
+  parseShell,
+  scanFences,
+  tokenize,
+} from '../src/parser';
 
 test('HTTPie: method, URL, quoted headers', () => {
   const parsed = parseHttpie(
@@ -137,6 +144,90 @@ test('auto: in .http each ### block detects its own dialect', () => {
   assert.equal(parsed.requests.length, 2);
   assert.equal(parsed.requests[0].dialect, 'httpie');
   assert.equal(parsed.requests[1].dialect, 'rest');
+});
+
+test('shell: echo piping a multi-line JSON body into http', () => {
+  const source = [
+    "echo '{",
+    '  "phone_number": "79000000000",',
+    '  "order_number": "EXT-CL-50-261210",',
+    '  "source": "cl",',
+    '  "discount_percent": 50,',
+    '  "prime_subscription_id": 6',
+    "}' | \\",
+    '  http POST https://prim3.example.test/api/activate \\',
+    '  Content-Type:application/json',
+  ].join('\n');
+
+  const parsed = parseShell(source);
+  assert.deepEqual(parsed.errors, []);
+  assert.equal(parsed.requests.length, 1);
+  const request = parsed.requests[0];
+  assert.equal(request.method, 'POST');
+  assert.equal(request.url, 'https://prim3.example.test/api/activate');
+  assert.equal(request.bodyKind, 'json');
+  assert.equal(request.bodyFromStdin, true);
+  assert.deepEqual(JSON.parse(request.body ?? ''), {
+    phone_number: '79000000000',
+    order_number: 'EXT-CL-50-261210',
+    source: 'cl',
+    discount_percent: 50,
+    prime_subscription_id: 6,
+  });
+  assert.deepEqual(request.headers, [{ name: 'Content-Type', value: 'application/json' }]);
+  // The whole pipeline is the request, from `echo` to the last argument.
+  assert.equal(request.startLine, 0);
+  assert.equal(request.endLine, 8);
+});
+
+test('shell: a block without an http command has no requests and no errors', () => {
+  const parsed = parseShell('npm install\nnpm run build');
+  assert.deepEqual(parsed.requests, []);
+  assert.deepEqual(parsed.errors, []);
+});
+
+test('shell: printf body and an added Content-Type', () => {
+  const parsed = parseShell(`printf '%s' '{"a":1}' | http POST https://a.example.test/x`);
+  assert.deepEqual(parsed.errors, []);
+  const request = parsed.requests[0];
+  assert.equal(request.body, '{"a":1}');
+  assert.equal(request.bodyKind, 'json');
+  assert.deepEqual(request.headers, [{ name: 'Content-Type', value: 'application/json' }]);
+});
+
+test('shell: heredoc piped through cat and read by http', () => {
+  const piped = parseShell(
+    ["cat <<'EOF' | http POST https://a.example.test/x", '{"a": 1}', 'EOF'].join('\n'),
+  );
+  assert.deepEqual(piped.errors, []);
+  assert.equal(piped.requests[0].body, '{"a": 1}');
+  assert.equal(piped.requests[0].bodyKind, 'json');
+
+  const direct = parseShell(
+    ['http PUT https://a.example.test/x <<EOF', 'plain text', 'EOF'].join('\n'),
+  );
+  assert.deepEqual(direct.errors, []);
+  assert.equal(direct.requests[0].method, 'PUT');
+  assert.equal(direct.requests[0].body, 'plain text');
+  assert.equal(direct.requests[0].bodyKind, 'raw');
+});
+
+test('shell: plain commands and absolute line numbers', () => {
+  const parsed = parseBlock(
+    ['set -e', 'http GET https://a.example.test/one', 'echo done'].join('\n'),
+    4,
+    'shell',
+  );
+  assert.equal(parsed.requests.length, 1);
+  assert.equal(parsed.requests[0].startLine, 5);
+  assert.equal(parsed.requests[0].endLine, 5);
+});
+
+test('shell: a quoted pipe does not split the pipeline', () => {
+  const parsed = parseShell(`echo 'a|b' | http POST https://a.example.test/x`);
+  assert.deepEqual(parsed.errors, []);
+  assert.equal(parsed.requests.length, 1);
+  assert.equal(parsed.requests[0].body, 'a|b');
 });
 
 test('markdown: nested fences of different lengths', () => {

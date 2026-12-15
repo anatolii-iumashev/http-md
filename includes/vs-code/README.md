@@ -19,6 +19,7 @@ The key point: this is **one** extension for both Markdown and plain `.http` fil
 ## Features
 
 - **Markdown blocks** `http`, `rest`, `httpie` — a request runs from the button above the block (CodeLens).
+- **Shell blocks** `bash`, `sh`, `shell`, `zsh` — an `http …` command inside the script runs too, including a body piped in with `echo '…' | http …`.
 - **Files** `.http`, `.rest`, `.httpie` — the same thing, with requests separated by `###`.
 - **Two dialects**: HTTPie (`http GET … key=value`) and REST Client (`GET …` + headers), auto-detected from the first line.
 - **Built-in HTTP client** — nothing else to install. You can switch to the HTTPie CLI if you prefer.
@@ -116,13 +117,30 @@ A blank line separates headers from the body, `###` separates requests, and `# @
 
 ### Which dialect where
 
-| Label / file         | Behavior                                             |
-| :------------------- | :--------------------------------------------------- |
-| `httpie` / `.httpie` | HTTPie only                                          |
-| `rest` / `.rest`     | REST Client only                                     |
-| `http` / `.http`     | auto-detect: starts with `http` → HTTPie, otherwise REST |
+| Label / file                     | Behavior                                             |
+| :------------------------------- | :--------------------------------------------------- |
+| `httpie` / `.httpie`             | HTTPie only                                          |
+| `rest` / `.rest`                 | REST Client only                                     |
+| `http` / `.http`                 | auto-detect: starts with `http` → HTTPie, otherwise REST |
+| `bash` / `sh` / `shell` / `zsh`  | shell script: every `http …` command runs             |
 
 In `.http` the dialect is detected **per `###` block**, so an old REST Client file and a new HTTPie request can live side by side. You can force a dialect with the `httpMd.httpDialect` setting.
+
+### HTTPie inside a shell block
+
+A shell block may hold ordinary commands next to the request. The body a command pipes into `http` is sent as the request body, so a copied `echo … | http …` snippet runs as written:
+
+````markdown
+```bash
+echo '{
+  "phone_number": "79000000000"
+}' | \
+  http POST https://api.example.com/activate \
+  Content-Type:application/json
+```
+````
+
+`printf … | http …`, `cat <<'EOF' … EOF | http …` and `http … <<'EOF' … EOF` work the same way. A shell block without an `http …` command stays a plain code block. Blocks are found by label, so add other shell labels to `httpMd.fenceLabels` if you use them.
 
 ## Variables and secrets
 
@@ -187,7 +205,7 @@ While a request is running, the status bar shows `GET /users`, then `200 · 42 m
 | `httpMd.resultDisplay`          | `editor`                   | `editor` — a tab, `ghost` — a line in the editor, `output` — the log. |
 | `httpMd.showCodeLens`           | `true`                     | Show the ▶ Send buttons.                                        |
 | `httpMd.httpDialect`            | `auto`                     | Dialect for `http` / `.http`: `auto`, `httpie`, `rest`.          |
-| `httpMd.fenceLabels`            | `["http","rest","httpie"]` | Which block labels count as requests.                           |
+| `httpMd.fenceLabels`            | `["http","rest","httpie","bash","sh","shell","zsh"]` | Which block labels count as requests; shell labels are read as scripts. |
 | `httpMd.envFiles`               | `[".env.http-md",".env"]`  | Where the `{{name}}` variables come from.                       |
 | `httpMd.timeoutMs`              | `30000`                    | Request timeout.                                                |
 | `httpMd.followRedirects`        | `true`                     | Follow redirects (up to 10).                                    |
@@ -218,6 +236,7 @@ While a request is running, the status bar shows `GET /users`, then `200 · 42 m
 - [../obsidian/README.md](../obsidian/README.md) — Obsidian install, usage and settings.
 - [DEVELOPMENT.md](DEVELOPMENT.md) — build, code structure, running tests.
 - [../../ROADMAP.md](../../ROADMAP.md) — what's next.
+- [../../CHANGELOG.md](../../CHANGELOG.md) — what changed, one section per day.
 
 ## License
 

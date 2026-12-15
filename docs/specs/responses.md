@@ -150,15 +150,22 @@ Responses open in the right-sidebar `ItemView` of type `http-md-response`.
 
 - The plugin keeps one `LastRun` state, not a view instance. Closing and reopening the view
   re-renders the last response until the plugin reloads; a newer run replaces the previous one.
-- The toolbar always shows Repeat and Go to request. A completed response adds Copy response and
-  Save response.
-- A response shows the request label, then the formatted text in `<pre class="http-md-response">`.
+- The toolbar always shows Repeat and Go to request. A completed response adds Copy response,
+  Save response and Find.
+- A response is split into Request, Status, Headers and Body sections plus a timing footer; the
+  request line is data that can be searched and copied, not a heading. Headers and Body fold, and
+  a valid JSON body becomes a tree of foldable nodes. Output without HTTP structure stays one
+  plain block.
+- The view content is text-selectable, so any part of a response can be copied with the normal
+  shortcuts. Copy actions also exist per section, per header line and per JSON value.
+- Find searches the rendered text, highlights every match, steps through them and opens a folded
+  section or JSON node that holds the current match.
 - An error run is shown as `✕ <label>` followed by the error message.
 - With no run yet, the view shows “Send a request from a note to see the response here.”
 
-### Highlighting
+### Rendering and highlighting
 
-The plain-text response is rendered immediately; highlighting is an asynchronous enhancement that
+The plain-text blocks are rendered immediately; highlighting is an asynchronous enhancement that
 can never delay or blank the view.
 
 - A host-neutral model splits `formatted` into segments for the request line, redirects, status
@@ -166,17 +173,22 @@ can never delay or blank the view.
   input text, including whitespace. Native output is parsed by the known layout of
   `formatResponse()`; raw HTTPie CLI output is scanned for its own status and header lines. Raw
   output with no recognisable HTTP structure stays plain text.
+- A layout model groups the segments into the visible sections and keeps every header line's exact
+  text and the body verbatim; only the structural blank lines become section spacing.
 - `ResponseView` loads Obsidian's bundled Prism once through `loadPrism()`. The HTTP segments use
   standard token classes (`keyword`, `string`, `number`, `property`, `operator`, `comment`) so the
-  light and dark themes colour them; the body is tokenized with Prism's `json`, `markup` (HTML/XML),
+  light and dark themes colour them; a non-JSON body is tokenized with Prism's `markup` (HTML/XML),
   `css` or `javascript` grammar, chosen from `Content-Type`. A `{`/`[` or `<` body sniff is used
   only when the type is absent, so an explicit `css`/`javascript` type is never overridden.
+- A valid JSON body of at most 5,000 nodes renders as a colour-coded tree instead of text; the
+  first two levels are open and Expand/Collapse all change that. Each row copies its value or
+  subtree as JSON. Invalid JSON, more than 5,000 nodes, or a body over 200,000 characters stays
+  text.
 - Response data only ever reaches the DOM as text nodes, and token spans get their text through
   `textContent`; no `innerHTML`, `Prism.highlight()` HTML string or Markdown rendering is used.
   HTML/XML bodies stay source text: no elements, links or scripts are created.
-- A body longer than 200,000 characters is not given to Prism; the HTTP lines keep their
-  highlighting and the body stays plain. A missing grammar, a failed Prism load or a tokenization
-  error leaves the complete readable response in place, without a Notice.
+- A missing grammar, a failed Prism load or a tokenization error leaves the complete readable
+  response in place, without a Notice.
 - Each render gets a monotonic generation ID; an async highlight that finishes after a newer render
   is discarded. This is separate from the runner's latest-run-wins rule.
 - Copy response and Save response still use `state.formatted`; Repeat, Go to request and error/empty
@@ -221,6 +233,7 @@ Saving is always an explicit user action. The plugin/extension never writes a re
 ### Copy response
 
 Obsidian-only: copies the visible formatted text to the clipboard and reports success or failure.
+The view is text-selectable and also has per-section, per-header and per-JSON-value copy actions;
 VS Code uses normal editor selection and copy.
 
 ### Clear results (VS Code)

@@ -102,7 +102,7 @@ Repeat/Go to request lenses inside response tabs.
 | `httpMd.followRedirects` | `true` | Follow redirects |
 | `httpMd.verifyTls` | `true` | Verify certificates |
 | `httpMd.httpieCliPath` | `http` | CLI executable |
-| `httpMd.fenceLabels` | `["http","rest","httpie"]` | Markdown labels treated as requests |
+| `httpMd.fenceLabels` | `["http","rest","httpie","bash","sh","shell","zsh"]` | Markdown labels treated as requests; shell labels are read as scripts |
 | `httpMd.httpDialect` | `auto` | Dialect for `http` label / `.http` files |
 | `httpMd.registerHttpieLanguage` | `true` | Request lens in `.httpie` files |
 | `httpMd.registerRestLanguage` | `true` | Request lens in `.rest` files |

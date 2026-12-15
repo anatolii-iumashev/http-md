@@ -19,6 +19,7 @@ The repository root is only the workspace and orchestration layer — it is not 
 - Repo landing: `README.md`
 - User docs: `includes/vs-code/README.md`, `includes/obsidian/README.md`
 - Build details: `includes/vs-code/DEVELOPMENT.md`, `includes/obsidian/README.md`
+- Change history: `CHANGELOG.md` (one section per day); direction: `ROADMAP.md`
 
 TypeScript, bundled with esbuild into a single file per host; `vscode` is the only external module
 for the extension, `obsidian` for the plugin.
@@ -34,8 +35,26 @@ includes/obsidian/
   src/           plugin lifecycle, block processors, runner, response view, settings
   tests/         node:test, must not import obsidian
 scripts/release/ release trains: version maths, version writer, ZIP, artifacts, GitHub API
-docs/            RFCs;  ROADMAP.md and this file at the root
+docs/            RFCs;  ROADMAP.md, CHANGELOG.md and this file at the root
 ```
+
+## Changelog: one section per day
+
+`CHANGELOG.md` records what changed and when. `ROADMAP.md` stays what is next; the two never
+duplicate each other.
+
+- **Write the entry in the commit that makes the change**, while the work is fresh. Never a separate
+  "update the changelog" pass at the end, and never a release-day summary written from memory.
+- A day is a `## YYMMDD` section — `## 261214` for 14 December 2026 — with the newest day on top.
+  Add today's section when it is missing; do not create one for a day without changes.
+- One bullet per change, in English, written for a user of a host: what they can now do or see.
+  Start it with the area in bold — `**VS Code**`, `**Obsidian**`, `**Both hosts**`, `**Release**`,
+  `**Docs**`, `**Repo**` — and keep it to one or two sentences.
+- No versions, commit hashes or file paths: CI computes the version of each release, so the entry
+  says what changed, not where. Work with no user-visible edge may be skipped; anything a user can
+  notice (message, setting, keybinding, error text, behaviour) must be in.
+- Do not rewrite a past day except to correct a wrong statement or a typo, and never delete history.
+  Read the newest section before starting work: it is the record of where the last day ended.
 
 ## Commands (from the repository root)
 
@@ -175,5 +194,6 @@ check above is still required before reporting a user-visible change done.
   intentional exception, and it never uses `shell: true`). Build UI with `textContent`-style APIs,
   never `innerHTML` with response data.
 - Update the relevant `README.md` / `DEVELOPMENT.md` / `ROADMAP.md` when behaviour or scope changes,
-  and keep `docs/rfc/archive/mvp/rfc.md` as the historical spec rather than editing it for new
+  add the day's `CHANGELOG.md` entry for anything a user can notice, and keep
+  `docs/rfc/archive/mvp/rfc.md` as the historical spec rather than editing it for new
   decisions.

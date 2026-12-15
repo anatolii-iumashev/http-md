@@ -18,6 +18,9 @@ Sources: [obsidian/main.ts](../../includes/obsidian/src/main.ts),
 [obsidian/runner.ts](../../includes/obsidian/src/runner.ts),
 [obsidian/state.ts](../../includes/obsidian/src/state.ts),
 [obsidian/view.ts](../../includes/obsidian/src/view.ts),
+[obsidian/layout.ts](../../includes/obsidian/src/layout.ts),
+[obsidian/find.ts](../../includes/obsidian/src/find.ts),
+[obsidian/jsonTree.ts](../../includes/obsidian/src/jsonTree.ts),
 [obsidian/highlight.ts](../../includes/obsidian/src/highlight.ts),
 [obsidian/generation.ts](../../includes/obsidian/src/generation.ts),
 [obsidian/settings.ts](../../includes/obsidian/src/settings.ts),
@@ -44,14 +47,17 @@ folders are kept; rebuilding the same version replaces it. The build refuses to 
 
 - the `http-md-response` `ItemView`;
 - the settings tab;
-- one Markdown code-block processor for each of `http`, `rest`, `httpie`;
+- one Markdown code-block processor for each of `http`, `rest`, `httpie` and the shell labels
+  `bash`, `sh`, `shell`, `zsh` (a code-block processor runs in Reading view and in Live Preview,
+  while a post-processor would only cover Reading view);
 - the command `http-md: Send request at cursor`, with no default hotkey.
 
 Everything is registered through the plugin object, so Obsidian releases it on unload and a
 disable/enable cycle does not duplicate commands, processors or views. Plugin settings, the vault
 env reader and the request runner are created once per load.
 
-Block labels are fixed in 0.1.0; there is no setting to add labels.
+Request labels are fixed in 0.1.0; there is no setting to add labels. The shell labels `bash`,
+`sh`, `shell` and `zsh` are scanned for `http …` commands, but are not rendered by the plugin.
 
 ## 3. Reading view
 
@@ -63,7 +69,8 @@ For each supported block the processor renders a container with:
 - the first parse error, when there is one.
 
 Rendering performs no network call. A block with no parseable request shows its error and no active
-button.
+button. A shell block with no `http …` command has no error: its source is highlighted with
+Obsidian's bundled Prism and shown without a button.
 
 A click does not send the captured text. It re-reads the note and resolves the request again:
 
@@ -112,40 +119,73 @@ The `http-md-response` `ItemView` lives in the right sidebar.
 
 - The plugin stores one `LastRun` (`response` or `error`) in memory, not a view instance. Every
   render reads that state; closing and reopening the view restores it until the plugin reloads.
-- Toolbar: Repeat and Go to request always; Copy response and Save response for a completed
+- Toolbar: Repeat and Go to request always; Copy response, Save response and Find for a completed
   response.
-- A response shows the request label and the shared formatted text. An error shows
-  `✕ <label>` and the message. With no run, the view shows an empty-state hint.
-- All data is set as text, never as HTML.
+- An error shows `✕ <label>` and the message; with no run, the view shows an empty-state hint.
+- All response data reaches the DOM as text nodes and token wrappers. No `innerHTML`, no
+  Markdown-rendered response data.
+- The view content sets `user-select: text`, because Obsidian disables selection in custom views.
+  Any part of the response can therefore be selected and copied with the normal shortcuts.
 
-### Highlighting
+### Sections
 
-`renderState()` first writes the complete plain text, so the response and toolbar are usable
-immediately, then starts an asynchronous highlight that replaces the plain content.
+`renderState()` first writes the complete response, so the view is usable immediately, then
+enhances it asynchronously.
 
 - A pure model in `highlight.ts` splits `formatted` into request, redirect, status, header, meta
   and body segments whose concatenation equals the input exactly. Native output is parsed by the
   known `formatResponse()` layout; raw HTTPie output is scanned for its own HTTP lines. Raw output
   with no structure stays plain.
-- The body grammar comes from `Content-Type`: `json`, `markup` (HTML/XML), `css`, `javascript`, or
-  plain. A `{`/`[` or `<` body sniff applies only when the type is absent, so an explicit
-  `css`/`javascript` type is never overridden. CSV, binary placeholders, unknown types and invalid
-  JSON stay text (invalid JSON may still be tokenized as-is).
-- `ResponseView` loads Obsidian's bundled Prism with `loadPrism()` on first use. HTTP segments use
-  standard token classes, so the current light or dark theme supplies the colours. Tokens become
-  `<span class="token …">` wrappers; text is appended as text nodes. No `innerHTML`,
-  `Prism.highlight()` HTML or Markdown rendering touches response data.
+- `layout.ts` groups those segments into Request, Status, Headers, Body and a timing footer.
+  Request and redirect lines stay together, each header line is split into name/value plus its
+  exact `raw` text, and the body and meta lines are the original strings. When the model has no
+  HTTP structure the view falls back to one plain block of the full text. The structural blank
+  lines of `formatResponse()` become section spacing; Copy response and Save response still use
+  the original `formatted` string, never the DOM.
+- Request and Status are always shown; Headers (with its count) and Body (with its content-type
+  badge) are collapsible and start open. Collapsing is a CSS class on the section, so the content
+  stays in the DOM and remains searchable.
+- Copy actions: each section copies its own text, every header row copies its exact raw line.
+
+### Body
+
+- A valid JSON body of at most 5,000 nodes renders as a tree from `jsonTree.ts`: object keys,
+  array indexes, typed values and a `{n}`/`[n]` summary per container. The root and its direct
+  children start open, deeper containers start folded; **Expand all** and **Collapse all** in the
+  Body section change that. Each JSON row copies its value or subtree with `JSON.stringify`.
+- Otherwise the body is highlighted with Obsidian's bundled Prism, loaded with `loadPrism()` on
+  first use. The grammar comes from `Content-Type`: `json`, `markup` (HTML/XML), `css`,
+  `javascript`, or plain. A `{`/`[` or `<` body sniff applies only when the type is absent, so an
+  explicit `css`/`javascript` type is never overridden. CSV, binary placeholders, unknown types,
+  invalid JSON and JSON above the node limit stay text (invalid JSON may still be tokenized
+  as-is).
+- Prism tokens become `<span class="token …">` wrappers; HTTP segments use standard token classes,
+  so the current light or dark theme supplies the colours.
 - Bodies over 200,000 characters are never tokenized; the HTTP lines still highlight and the body
   stays plain. A missing grammar, failed Prism load or tokenization error leaves the full response
   visible without a Notice.
 - Every render takes a monotonic generation id from `generation.ts`. A highlight that finishes
   after a newer render is dropped, so a slow body cannot overwrite a newer response. This is
   independent of the runner's latest-run-wins rule.
-- Closing/reopening the view and extra leaves rebuild the highlight from the same `LastRun`;
-  each view has its own generation counter.
+- Closing/reopening the view and extra leaves rebuild the response from the same `LastRun`; each
+  view has its own generation counter.
 
-Copy response and Save response use the original `formatted` string, so highlighted DOM never
-changes the copied or saved bytes. Repeat and Go to request are unaffected.
+### Find
+
+The Find button, or `Ctrl+F`/`Cmd+F` while the view has focus, opens the find bar.
+
+- `find.ts` is pure: it receives the text of every data text node in document order and returns
+  matches with offsets in the joined text and in the nodes, so a match may span several token
+  spans. Case-insensitive by default; matches never overlap and are capped at 500, with the total
+  still counted and shown as `n+`.
+- The view turns matches into DOM `Range`s and registers them with the CSS Custom Highlight API
+  (`CSS.highlights`) as `http-md-find`, plus the current match as `http-md-find-current`. Where
+  the API is unavailable the count and navigation still work without the colour.
+- Enter and Shift+Enter step forward and back with wrap-around; Escape closes the bar and clears
+  the highlights. Moving to a match opens any collapsed section or JSON node above it and scrolls
+  it into view. Section titles, counts, buttons and the find bar are not searched.
+- A new response, or opening the plugin again, resets the bar. When Prism replaces the body text
+  after the search ran, the same query is re-applied to the new nodes.
 
 ### Actions
 
@@ -196,7 +236,8 @@ the vault ([variables.md](variables.md)).
 - No standalone `.http` / `.rest` / `.httpie` editors; only Markdown notes.
 - No inline CodeMirror widgets in Live Preview; the cursor command is the editing-mode path.
 - No request history, chaining, OAuth, multipart or streaming.
-- Block labels are fixed to `http`, `rest`, `httpie`.
+- Request labels are fixed to `http`, `rest`, `httpie`; `bash`, `sh`, `shell` and `zsh` blocks are
+  scanned for `http …` commands.
 - Not published to Community Plugins in 0.1.0; install from this repository.
 - `${secret:NAME}` is rejected; there is no Obsidian secret storage adapter.
 
@@ -210,6 +251,12 @@ the vault ([variables.md](variables.md)).
   latest-run-wins, Repeat, missing variables.
 - [tests/highlight.test.ts](../../includes/obsidian/tests/highlight.test.ts) — highlight model,
   exact text, body grammars, raw HTTPie, oversized bodies, generation IDs.
+- [tests/layout.test.ts](../../includes/obsidian/tests/layout.test.ts) — section split, header
+  name/value/raw, redirects, empty body, raw HTTPie, plain fallback, exact reconstruction.
+- [tests/find.test.ts](../../includes/obsidian/tests/find.test.ts) — case handling, matches across
+  text nodes, non-overlap, the limit and total, empty query, wrap-around stepping.
+- [tests/json-tree.test.ts](../../includes/obsidian/tests/json-tree.test.ts) — typed nodes, array
+  indexes, primitives, invalid/empty/oversized JSON, copying a subtree.
 - [tests/vault-path.test.ts](../../includes/obsidian/tests/vault-path.test.ts) — env path default,
   absolute/traversal rejection, save path default.
 - Manual: [testing-and-build.md](testing-and-build.md).

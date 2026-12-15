@@ -23,8 +23,9 @@ Each host is released on its own, by hand and one commit at a time: its own vers
 repository is the base version, not the release version — see
 [release-automation.md](release-automation.md).
 
-Both hosts execute the same `http`, `rest` and `httpie` Markdown blocks. The VS Code host also
-executes standalone `.http`, `.rest` and `.httpie` files; the Obsidian host does not.
+Both hosts execute the same `http`, `rest` and `httpie` Markdown blocks, plus the `http …` command
+inside `bash`, `sh`, `shell` and `zsh` blocks. The VS Code host also executes standalone `.http`,
+`.rest` and `.httpie` files; the Obsidian host does not.
 
 ## Spec map
 

@@ -83,6 +83,25 @@ test('identity: the start line wins, a shifted request is found by method and UR
   assert.equal(findRequestByIdentity(replaced, identity)?.request.url, 'https://example.test/other');
 });
 
+test('discovery: a bash label finds requests inside a shell script', () => {
+  const shellConfig: RequestDiscoveryConfig = {
+    fenceLabels: ['http', 'rest', 'httpie', 'bash'],
+    httpDialect: 'auto',
+  };
+  const note = [
+    '# Shell',
+    '```bash',
+    `echo '{"a": 1}' | http POST https://example.test/x Content-Type:application/json`,
+    '```',
+  ].join('\n');
+  const located = discoverMarkdownRequests(note, shellConfig);
+  assert.deepEqual(located.errors, []);
+  assert.equal(located.requests.length, 1);
+  assert.equal(located.requests[0].label, 'bash');
+  assert.equal(located.requests[0].request.body, '{"a": 1}');
+  assert.equal(located.requests[0].startLine, 2);
+});
+
 test('discovery: note env blocks feed the variables', () => {
   const note = ['```env', 'BASE_URL=https://note.test', 'TOKEN=note-token', '```'].join('\n');
   assert.deepEqual(collectDocumentVariables(note), {

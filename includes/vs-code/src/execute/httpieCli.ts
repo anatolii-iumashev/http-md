@@ -23,6 +23,11 @@ function buildArgs(request: ParsedRequest, config: Config): string[] {
         ? request.httpieTokens.slice(1)
         : request.httpieTokens;
     args.push(...tokens);
+    // The body was piped into the command (`echo … | http …`), so it is not
+    // part of the tokens and every stdin effect is disabled.
+    if (request.bodyFromStdin && request.body !== undefined) {
+      args.push('--raw', request.body);
+    }
     return args;
   }
 

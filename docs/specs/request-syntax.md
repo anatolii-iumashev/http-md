@@ -16,6 +16,7 @@ Sources: [parser/index.ts](../../includes/vs-code/src/parser/index.ts),
 [parser/tokenizer.ts](../../includes/vs-code/src/parser/tokenizer.ts),
 [parser/httpie.ts](../../includes/vs-code/src/parser/httpie.ts),
 [parser/rest.ts](../../includes/vs-code/src/parser/rest.ts),
+[parser/shell.ts](../../includes/vs-code/src/parser/shell.ts),
 [parser/types.ts](../../includes/vs-code/src/parser/types.ts).
 
 ## 1. Where requests are found
@@ -38,8 +39,8 @@ are never request blocks; they are the source of `{{name}}` variables
 
 | Host | Request labels |
 | :--- | :--- |
-| VS Code | `httpMd.fenceLabels`, default `http`, `rest`, `httpie`; any configured label other than `env`/`dotenv` is scanned |
-| Obsidian | fixed to `http`, `rest`, `httpie` |
+| VS Code | `httpMd.fenceLabels`, default `http`, `rest`, `httpie`, `bash`, `sh`, `shell`, `zsh`; any configured label other than `env`/`dotenv` is scanned |
+| Obsidian | request labels are fixed to `http`, `rest`, `httpie`; the shell labels `bash`, `sh`, `shell`, `zsh` are scanned too |
 
 The VS Code host treats a document as Markdown when its language id is `markdown` or its path ends
 in `.md`, `.markdown` or `.mdx`.
@@ -58,8 +59,9 @@ The Obsidian host has no request-file editor; only Markdown notes are scanned.
 
 ## 2. Dialect selection
 
-`httpie` / `.httpie` always use HTTPie. `rest` / `.rest` always use REST Client. `http` /
-`.http` use `httpMd.httpDialect` / the Obsidian setting:
+`httpie` / `.httpie` always use HTTPie. `rest` / `.rest` always use REST Client. The shell labels
+`bash`, `sh`, `shell` and `zsh` always use the shell dialect (§4). `http` / `.http` use
+`httpMd.httpDialect` / the Obsidian setting:
 
 | Value | Behavior |
 | :--- | :--- |
@@ -151,7 +153,33 @@ The URL has outer quotes stripped, then:
 | no whitespace and contains a dot | prefixed with `http://` |
 | anything else | `could not parse URL` error |
 
-## 4. REST Client dialect
+## 4. Shell blocks
+
+`bash`, `sh`, `shell` and `zsh` blocks are read as shell scripts, so an `http …` command copied
+from a terminal runs as written. A block with no `http`/`httpie` command is not a request block: it
+yields no request and no error, and its host rendering is untouched.
+
+- Statements are split at newlines, `;`, `&&`, `||` and `&`; pipelines are split at `|`. Single and
+  double quotes, `\` line continuations and `#` comments are honoured, so a `|` inside quotes does
+  not split a pipeline.
+- Every pipeline segment whose first command word is `http`/`httpie` becomes a request. Leading
+  `VAR=value` assignments and `env` / `command` wrappers are skipped; any other first word means
+  the segment is not a request. The command text is parsed by the HTTPie rules of §3.
+- A body comes from the segment piped into the command:
+  - `echo …` — `-n`, `-e`, `-E` and `--` are honoured; `-e` interprets `\n`, `\t`, `\r` and `\\`;
+  - `printf …` — `%s`, `%%` and backslash escapes are honoured;
+  - `cat <<'DELIM'` / `cat <<DELIM` — the heredoc body; `<<-` strips leading tabs.
+  A heredoc on the `http` command itself (`http POST url <<'EOF' … EOF`) is the body as well.
+- The body kind is `json` when the text parses as JSON or the `Content-Type` says JSON, `form` for
+  `application/x-www-form-urlencoded`, otherwise `raw`. A JSON body without an explicit
+  `Content-Type` gets `application/json` added.
+- The request's `startLine` is the first line of the pipeline (the `echo`), and `endLine` is the
+  command's last token, so the whole snippet is one request.
+- This is not a shell emulator: `{{name}}` / `${env:…}` substitution happens as usual, but a body
+  produced by an unknown command (`jq … | http …`) is not sent. A parse failure inside an `http`
+  segment is a normal error string; an unrelated script is ignored silently.
+
+## 5. REST Client dialect
 
 A source is split into blocks at every line matching `/^\s*###/`. Empty blocks between separators
 are dropped.
@@ -170,19 +198,21 @@ Within a block:
    `application/x-www-form-urlencoded`, otherwise JSON-sniffed from a leading `{`/`[` and
    `JSON.parse`, else `raw`.
 
-## 5. Request identity and line ranges
+## 6. Request identity and line ranges
 
 Every `ParsedRequest` carries 0-based absolute `startLine` and `endLine`, plus its dialect, method,
 URL, headers, query, body, body kind, optional name and warnings.
 
 - HTTPie: the first token's line through the last token's line.
+- Shell: the first line of the pipeline (for `echo … | http …`, the `echo` line) through the
+  command's last token.
 - REST: the start of the `###` block (including leading blank lines or an `@name` comment) through
   the last non-blank line.
 
 Both hosts use these lines for the Send button, the ghost line, the cursor command, and Go to
 request.
 
-## 6. Errors and warnings
+## 7. Errors and warnings
 
 Parse errors are strings of the form `line <1-based N>: <message>`. They include:
 
@@ -190,6 +220,8 @@ Parse errors are strings of the form `line <1-based N>: <message>`. They include
 - a command that does not start with `http`;
 - a missing URL after a method;
 - an unparseable URL;
+- a shell `http` segment with the same HTTPie problems; a shell block with no `http` command is
+  skipped silently;
 - a REST block that contains only blank lines or comments, or has no valid request line.
 
 Warnings do not stop parsing: an unknown HTTPie flag, a non-JSON `:=` value, or an extra token.
@@ -199,7 +231,7 @@ A block with errors yields no request for that block:
 - Obsidian Reading view: the block source is shown with the error text and no active Send button;
   the cursor command shows a Notice and sends nothing.
 
-## 7. Discovery caching
+## 8. Discovery caching
 
 The VS Code host caches located requests per `TextDocument`, keyed by the document version and by
 `fenceLabels` + `httpDialect`. Any edit, or a change to those two settings, re-parses. The
@@ -211,8 +243,13 @@ so it never serves a stale request.
 - [tests/parser.test.ts](../../includes/vs-code/tests/parser.test.ts) — HTTPie items, JSON/form
   bodies, query, quoted/unquoted JSON, shorthand URLs, Basic auth, multiple commands, comments,
   REST blocks and `@name`, per-block auto detection, nested fences, `env` blocks, continuation and
-  quotes.
+  quotes; shell `echo`/`printf`/heredoc bodies, quoted pipes, line numbers and quiet non-request
+  scripts.
+- [tests/activation.test.ts](../../includes/vs-code/tests/activation.test.ts) — a `bash` block's
+  CodeLens sends the echoed JSON body.
 - [tests/discovery.test.ts](../../includes/obsidian/tests/discovery.test.ts) — mixed dialects,
-  multiple requests, absolute line numbers, cursor selection, note env blocks.
+  multiple requests, absolute line numbers, cursor selection, note env blocks, a `bash` block.
+- [tests/source.test.ts](../../includes/obsidian/tests/source.test.ts) — locating a rendered `bash`
+  request in fresh note text.
 - [tests/source.test.ts](../../includes/obsidian/tests/source.test.ts) — locating the rendered
   request in fresh note text.

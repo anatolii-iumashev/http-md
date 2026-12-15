@@ -22,6 +22,20 @@ http POST {{BASE_URL}}/post \
   year:=2001
 ```
 
+## HTTPie inside a bash script
+
+The `bash`, `sh`, `shell` and `zsh` blocks are read as shell scripts: every `http …` command runs,
+and a body piped into it (`echo … | http …`) is sent as the request body.
+
+```bash
+echo '{
+  "name": "Jason",
+  "year": 2001
+}' | \
+  http POST {{BASE_URL}}/post \
+  Content-Type:application/json
+```
+
 ## REST Client
 
 ```rest
